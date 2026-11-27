@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exam Proctor Simulator by Ibaddie</title>
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Mono+One&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tense, arcade-dojo, an examiner breathing down your neck
+   IDEA: the real medical lab classroom, seen from your back-corner seat
+   PICTURE: tiled lab benches, a white-coated examiner who roams
+   COLOUR: lab mint walls, tile white, one alarm red
+   TYPE: Rubik Mono One for shouts, Inter for everything else */
+:root{--bg:#0e1512;--board:#1d2b24;--ink:#eef2ea;--dim:#9fb0a6;--red:#ff2b2b;--ok:#6be3a0;--warn:#ffc53d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.shout{font-family:"Rubik Mono One",Inter,sans-serif;font-weight:400;line-height:1.05;margin:0}
+button,select{font:600 16px Inter,sans-serif;min-height:44px;border-radius:10px;border:2px solid var(--ink);background:transparent;color:var(--ink);padding:0 16px;cursor:pointer}
+button.primary{background:var(--red);border-color:var(--red);color:#fff}
+button.small{min-height:36px;font-size:14px;padding:0 12px}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,select:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+select{background:var(--board);max-width:100%}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 360px;height:100vh;transition:grid-template-columns .25s}
+#app.full{grid-template-columns:minmax(0,1fr) 0}
+#app.full #side{padding:0;border:0;overflow:hidden}
+#fsStage{position:absolute;right:14px;bottom:100px;z-index:2;min-height:36px;font-size:14px;padding:0 12px;background:#000a;border-color:#ffffff55}
+#panelBtn{position:absolute;right:14px;bottom:56px;z-index:2;min-height:36px;font-size:14px;padding:0 12px;background:#000a;border-color:#ffffff55}
+#stageWrap{position:relative;background:#000;overflow:hidden}
+#stageWrap canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#flash{position:absolute;inset:0;background:var(--red);opacity:0;pointer-events:none;transition:opacity .4s}
+#caughtTxt{position:absolute;inset:0;display:none;place-items:center;text-align:center;font-size:clamp(44px,9vw,130px);color:#fff;text-shadow:0 6px 0 #000;font-family:"Rubik Mono One",Inter,sans-serif;pointer-events:none}
+#caughtTxt small{display:block;font:800 clamp(16px,2.4vw,28px) Inter,sans-serif;margin-top:10px}
+#cmd{position:absolute;left:50%;top:6%;transform:translateX(-50%);background:#000c;border:2px solid var(--warn);color:var(--warn);padding:8px 18px;border-radius:10px;font-weight:800;display:none}
+#aid{position:absolute;left:14px;top:14px;background:#000a;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700;display:none;min-width:220px}
+#aid .bar{margin-top:6px}
+#stageWrap #mini{position:absolute;inset:auto;right:14px;top:14px;width:190px;height:230px;background:#000b;border-radius:10px;display:none}
+#drillHud{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#000c;border:3px solid #444;border-radius:12px;padding:10px 16px;text-align:center;display:none;max-width:90%}
+#drillHud b{font-size:18px}#drillHud.good{border-color:var(--ok)}#drillHud.bad{border-color:var(--red)}
+#dark{position:absolute;inset:0;background:#000;display:none;place-items:center;align-content:center;text-align:center;font-size:22px;font-weight:700;color:var(--ink);padding:20px}
+#dark small{display:block;font-size:16px;color:var(--dim);font-weight:400;margin-top:8px}
+#redEdge{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;box-shadow:inset 0 0 140px 30px rgba(255,20,20,.7)}
+#toast{position:absolute;left:50%;bottom:60px;transform:translateX(-50%);background:#000d;border:2px solid var(--warn);color:var(--ink);padding:8px 14px;border-radius:10px;font-size:15px;display:none;max-width:80%;text-align:center}
+#holdHint{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#000c;color:var(--ink);padding:8px 16px;border-radius:10px;font-size:15px;display:none;pointer-events:none}
+#stageWrap #dark canvas{position:static;inset:auto;display:block;margin:12px auto 0}
+#zoomHint{position:absolute;right:14px;bottom:14px;background:#000a;border-radius:8px;padding:6px 10px;font-size:13px;color:var(--dim)}
+#side{background:var(--board);padding:14px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;border-left:3px solid #000}
+#camSlot{flex:none}
+#cam{position:relative;aspect-ratio:4/3;background:#000;border-radius:10px;overflow:hidden;width:100%}
+#cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1);object-fit:contain}
+.meter{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:13px;color:var(--dim)}
+.bar{height:10px;background:#0006;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .08s}
+.meter b{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+#susWrap .bar{height:18px}#susWrap .bar i,#aid .bar i{background:linear-gradient(90deg,var(--warn),var(--red))}
+details{background:#0004;border-radius:10px;padding:8px 10px}summary{cursor:pointer;font-weight:600;font-size:14px;min-height:28px}
+#scan{display:grid;gap:4px;margin-top:6px}
+.dev{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px}
+.dev i{width:10px;height:10px;border-radius:50%;background:#3a4a42}
+.dev.on i{background:var(--red);box-shadow:0 0 8px var(--red)}.dev.on span{color:#fff}
+.dev.mid i{background:var(--warn)}.dev em{font-style:normal;color:var(--dim);font-size:12px}
+#pose{font-size:13px;color:var(--dim)}#pose b{color:var(--ink)}
+#q{background:#0005;border-radius:10px;padding:12px;font-size:15px}
+#q .lab{font-size:13px;color:var(--dim)}
+#intel .bar i{background:#5fb4ff}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px;color:var(--dim)}
+.stats b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
+.overlay{position:fixed;inset:0;background:#0e1512f5;display:grid;place-items:center;z-index:5;padding:20px;overflow:auto}
+.card{max-width:760px;width:100%;display:flex;flex-direction:column;gap:14px}
+.card h1{font-size:clamp(30px,5.5vw,50px);text-wrap:balance}
+.card p,.card li{color:var(--dim)}.card li{margin:4px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.field{display:grid;grid-template-columns:9em minmax(0,1fr);gap:10px;align-items:center}
+.field label{color:var(--dim);font-size:14px}
+label.chk{display:flex;gap:8px;align-items:center;color:var(--dim);font-size:14px}
+label.chk input{width:20px;height:20px}
+#err{color:var(--red)}
+#setup .grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}
+#checks{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+#checks li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;font-size:14px;color:var(--ink)}
+#checks li i{width:14px;height:14px;border-radius:50%;margin-top:4px;background:var(--red)}
+#checks li.ok i{background:var(--ok)}#checks li.adv i{background:var(--warn)}
+#checks li small{display:block;color:var(--warn);font-size:13px}#checks li.ok small{display:none}
+#stepCount{font-size:56px}
+.status{font-size:13px;color:var(--dim)}
+#recList{display:grid;gap:8px;margin-top:8px}
+.rec{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;font-size:14px}
+.rec span{color:var(--ink)}.rec em{font-style:normal;color:var(--dim);font-size:12px;display:block}
+@media(max-width:860px){#app{grid-template-columns:1fr;height:auto}#app.full{grid-template-columns:1fr}#app.full #side{height:0;padding:0}#stageWrap{height:62vh}#setup .grid{grid-template-columns:1fr}.field{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#flash{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stageWrap"><div id="flash"></div><div id="cmd"></div>
+    <div id="aid"><span id="aidTxt">—</span><div class="bar"><i id="aidBar"></i></div></div>
+    <canvas id="mini" width="190" height="230"></canvas><div id="drillHud"></div><div id="dark"></div>
+    <button class="fsBtn" id="fsStage" type="button">⛶ Full screen</button>
+    <button id="panelBtn" title="Hide or show the side panel (P)">Hide panel ▶</button>
+    <div id="zoomHint">Hold Z or right-click to focus on her</div>
+    <div id="redEdge"></div><div id="holdHint">You're holding your exam paper · <b>click</b> to put it down on your desk</div><div id="toast"></div>
+    <div id="caughtTxt"><div>CAUGHT!<small id="caughtWhy"></small></div></div></div>
+  <aside id="side">
+    <div id="camSlot"><div id="cam"><video id="vid" playsinline muted></video><canvas id="camOv"></canvas></div></div>
+    <div id="susWrap"><div class="meter"><span>Her attention</span><div class="bar"><i id="mSus" style="background:var(--warn)"></i></div><b id="vSus">0</b></div>
+      <div class="meter" style="margin-top:6px"><span>Evidence</span><div class="bar" style="height:18px"><i id="mEvd" style="background:linear-gradient(90deg,var(--warn),var(--red))"></i></div><b id="vEvd">0</b></div></div>
+    <div id="pose">You're: <b id="poseTxt">—</b><br>Watch arm: <b id="armTxt">—</b></div>
+    <details open><summary>Contraband scanner</summary><div id="scan"></div></details>
+    <details><summary>Body tells</summary>
+      <div class="meter"><span>Watch look</span><div class="bar"><i id="mCheat"></i></div><b id="vCheat">0</b></div>
+      <div class="meter"><span>Head drop</span><div class="bar"><i id="mHead"></i></div><b id="vHead">0</b></div>
+      <div class="meter"><span>Head turn</span><div class="bar"><i id="mYaw"></i></div><b id="vYaw">0</b></div>
+      <div class="meter"><span>Eyes down</span><div class="bar"><i id="mGaze"></i></div><b id="vGaze">0</b></div>
+      <div class="meter"><span>Eyes sideways</span><div class="bar"><i id="mSide"></i></div><b id="vSide">0</b></div>
+      <div class="meter"><span>Wrist raise</span><div class="bar"><i id="mWrist"></i></div><b id="vWrist">0</b></div>
+      <div class="meter"><span>Body motion</span><div class="bar"><i id="mMove"></i></div><b id="vMove">0</b></div>
+      <div class="meter"><span>Staring at her</span><div class="bar"><i id="mStare"></i></div><b id="vStare">0</b></div>
+    </details>
+    <div id="q"><div class="lab" id="qLab">—</div><div id="qt" style="font-weight:600"></div>
+      <div id="intel" class="meter" style="margin-top:8px"><span>Notes pulled</span><div class="bar"><i id="mIntel"></i></div><b id="vIntel">0%</b></div>
+      <div id="qa" style="margin-top:6px;color:var(--ok);font-size:14px"></div>
+      <button id="handBtn" class="small" style="margin-top:8px" disabled>✋ Raise hand (H): finished, hand it in</button></div>
+    <div class="stats">
+      <div>Strikes<b id="sStrikes">0 / 3</b></div><div>Time left<b id="sTime">—</b></div>
+      <div style="grid-column:1/-1">Stage<b id="sStage" style="font-size:16px">—</b></div>
+    </div>
+    <div class="status" id="voiceStatus2"></div>
+    <div class="row"><button id="pauseBtn">Pause (Space)</button><button id="endBtn">End (Esc)</button></div>
+  </aside>
+</div>
+
+<div class="overlay" id="intro"><div class="card">
+  <h1>Exam Proctor Simulator <span style="font-size:.5em;color:var(--dim)">by Ibaddie</span></h1>
+  <p><b>How the exam runs:</b> you sit down, she walks around handing out papers, and yours has one random essay question (of 20). You have 30 minutes. Raise your hand (press H, the button, or physically raise your hand) when you're done. She comes over, takes the essay and gives you a random pathway (of 5). Then she goes back to her routine.</p>
+  <p>You're at the back-corner seat of a small medical lab classroom: three rows of tiled lab benches with two students per bench, one empty chair apart, and more students along the sides. The examiner mostly stays at the front, but she wanders, checks on people, and sometimes stands right behind you. Pull intel off your watch without her noticing. Three strikes and you're out.</p>
+  <ul>
+    <li><b>How she judges you:</b> odd but innocent behaviour (staring at her, fidgeting, daydreaming) only gets her <b>attention</b>. She'll watch you more and walk over, but you can't get a strike for it. A strike needs <b>evidence</b>: her actually seeing you look at your watch or lap, or a device. From across the room she sees head movements. Only up close can she see where your eyes go.</li>
+    <li><b>Allowed:</b> looking down to write, and looking up to think. Only dropping your head lower than your writing angle, or turning it toward the watch, is suspicious. Move your eyes, not your head.</li>
+    <li><b>Arm under the bench:</b> keep your watch arm below the bench edge. From the front the bench cabinet hides it, but when she's beside or behind you she can see it.</li>
+    <li><b>Don't stare at her.</b> Track her with quick peeks, keeping your head over your paper. When she's behind you, listen for her footsteps.</li>
+  </ul>
+  <div class="field"><label for="rank">Rank</label>
+    <select id="rank">
+      <option value="0">Genin: stays at the front, slow</option>
+      <option value="1" selected>Chūnin: real exam pressure</option>
+      <option value="2">Jōnin: roams more, sharp eyes</option>
+      <option value="3">Kage: behind you often, misses nothing</option>
+    </select></div>
+  <div class="field"><label for="audioMode">Listening on</label>
+    <select id="audioMode"><option value="speakers" selected>Laptop speakers: left/right + "behind you" sound colour</option><option value="headphones">Headphones: full 3D (front/back/left/right)</option></select></div>
+  <div class="field"><label for="shoeSel">Her shoes</label>
+    <select id="shoeSel"><option value="soft" selected>Soft shoes / trainers: quiet thuds</option><option value="hard">Hard-soled shoes: firmer knocks</option><option value="heels">Low heels: sharp clicks</option></select></div>
+  <div class="field"><label for="ambVol">Room ambience</label><div class="row"><input type="range" id="ambVol" min="0" max="100" value="30" style="flex:1"><span class="status">Faint air/ventilation, like a real room.</span></div></div>
+  <div class="field"><label for="sfxVol">Footsteps &amp; room sounds</label><div class="row"><input type="range" id="sfxVol" min="0" max="150" value="70" style="flex:1"><button class="small" id="soundCheck" type="button">Sound check</button><span class="status">In front = clear and dry. Behind you = dull and echoey. Louder = closer.</span></div></div>
+  <div class="field"><label for="strict">Detector strictness</label>
+    <select id="strict"><option value=".7">Relaxed: fewer false alarms</option><option value="1" selected>Normal</option><option value="1.3">Strict</option></select></div>
+  <div class="field"><label for="camSel">Camera</label><div class="row"><select id="camSel"><option value="">Default camera</option></select><button class="small" id="camRefresh">Refresh list</button></div></div>
+  <div class="field"><label for="voiceSel">Examiner voice</label>
+    <div class="row"><select id="voiceSel">
+      <option value="af_heart" selected>Natural · Heart (US woman)</option>
+      <option value="af_bella">Natural · Bella (US woman)</option>
+      <option value="bf_emma">Natural · Emma (UK woman)</option>
+      <option value="bf_isabella">Natural · Isabella (UK woman)</option>
+      <option value="rec">Recorded real person (record below)</option>
+      <option value="browser">Browser voice (robotic, instant)</option>
+    </select><button class="small" id="testVoice">Test</button></div></div>
+  <div class="status" id="voiceStatus">The natural voice downloads once (about 90 MB), then runs on your computer.</div>
+  <details><summary>Record a real person as the examiner (most realistic)</summary>
+    <p style="font-size:14px">Ask a friend, ideally a woman to match the examiner, to read each line in a calm, strict teacher voice. Press Record, read the line, then press Stop. Recordings are saved in this browser. Choose "Recorded real person" above to use them.</p>
+    <div id="recList"></div></details>
+  <details><summary>Using your phone as the camera</summary>
+    <ul>
+      <li><b>Android + Windows:</b> install DroidCam (or Iriun Webcam) on both the phone and the PC, connect with USB, and open the app on both. On Windows 11 you can also use Phone Link's "Use as a connected camera".</li>
+      <li><b>iPhone + Mac:</b> Continuity Camera works automatically. <b>iPhone + Windows:</b> Camo or Iriun.</li>
+      <li>Then press <b>Refresh list</b> above and pick the phone in the Camera menu. If the app lets you choose the wide (0.5×) lens, use it, since it sees more.</li>
+      <li>Place the phone on a stand or propped against something about 1–1.5 m in front of you, in landscape, a bit above desk height and tilted down. It needs to see your head, both shoulders, both arms and the desk surface.</li>
+    </ul></details>
+  <div class="field"><label for="aidSel">Training aids</label>
+    <select id="aidSel"><option value="full" selected>Full: mini-map, her sight cone, red edges when she notices you, peek reminders</option><option value="red">Light: red edges when she notices you + peek reminders</option><option value="off">Off: real exam, nothing helps you</option></select></div>
+  <div class="field"><label for="examLen">Exam length</label>
+    <select id="examLen"><option value="real" selected>Real: 30 min essay + 30 min pathway</option><option value="short">Short practice: 5 min + 4 min</option></select></div>
+  <details open><summary>Training drills (no camera needed)</summary>
+    <p style="font-size:14px">Practise reading her before the full exam. <b>Gaze drill:</b> hold <b>Space</b> whenever her eyes are on you. Watch her eyes, not just her head: sometimes she turns her head away but side-eyes you, or faces you while looking elsewhere. <b>Sound drill:</b> the screen goes black, you hear her walk, then you say where she stopped with keys 1–4.</p>
+    <div class="row"><button id="drillLook">Gaze drill: is she looking at me?</button><button id="drillWhere">Sound drill: where is she?</button></div></details>
+  <label class="chk"><input type="checkbox" id="xray" checked> Show detection boxes on the camera preview</label>
+  <div class="row"><button class="primary" id="startBtn">Start camera</button><button class="fsBtn" type="button">⛶ Full screen</button></div>
+  <p id="err"></p>
+  <p style="font-size:13px">Use Chrome or Edge. Everything runs on your computer and no video or audio is sent anywhere. The first load needs internet.</p>
+</div></div>
+
+<div class="overlay" id="setup" style="display:none"><div class="card" style="max-width:1050px">
+  <h2 id="stepTitle" style="font-size:26px">Camera check</h2>
+  <div class="grid">
+    <div><div id="setupCam"></div>
+      <div class="field" style="margin-top:10px"><label for="camSel2">Camera</label><select id="camSel2"></select></div></div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <p id="stepText" style="color:var(--ink)"></p>
+      <ul id="checks"></ul>
+      <div class="shout" id="stepCount"></div>
+      <div class="row"><button id="setupNext" class="primary" disabled>Continue</button><button id="setupSkip" style="display:none">Skip</button></div>
+      <div class="status" id="voiceStatus3"></div>
+    </div>
+  </div>
+</div></div>
+
+<div class="overlay" id="results" style="display:none"><div class="card">
+  <h1 id="rTitle">Exam over</h1>
+  <div class="stats" id="rStats" style="font-size:15px"></div>
+  <p id="rTip"></p>
+  <div class="row"><button class="primary" id="againBtn">Train again</button><button id="recalBtn">Camera check &amp; recalibrate</button><button id="menuBtn">Menu</button></div>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script type="module">
+import {FilesetResolver,FaceLandmarker,PoseLandmarker,HandLandmarker,ObjectDetector} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+{
+const $=id=>document.getElementById(id);
+let R=null,G=null,running=false,paused=false,last=0;
+const RANKS=[
+ {name:"Genin", speed:.75,glance:.03,fov:45,w:{stand:.62,desk:.25,pace:.1,patrol:.03,check:0,behind:0},    gain:.8, thr:1.6, peri:0,  snap:0,  mult:1,dwell:1.0,cmd:0,   phoneThr:.6, stare:8,  underFront:0},
+ {name:"Chūnin",speed:.9, glance:.05,fov:55,w:{stand:.58,desk:.2,pace:.12,patrol:.04,check:.03,behind:.03},gain:1.1,thr:1.25, peri:.05,snap:.5, mult:2,dwell:.8,cmd:.12, phoneThr:.55,stare:6,  underFront:.03},
+ {name:"Jōnin", speed:1.0,glance:.08,fov:60,w:{stand:.55,desk:.13,pace:.14,patrol:.06,check:.06,behind:.06},gain:1.5,thr:.95,peri:.1, snap:.8, mult:3,dwell:.65,cmd:.2, phoneThr:.5, stare:4.5,underFront:.06},
+ {name:"Kage",  speed:1.1,glance:.12,fov:66,w:{stand:.52,desk:.08,pace:.14,patrol:.09,check:.08,behind:.09},gain:2.0,thr:.8, peri:.18,snap:1.0,mult:5,dwell:.5,cmd:.3,  phoneThr:.45,stare:3.5,underFront:.1}];
+const QS=[
+ ["Rate-limiting enzyme of glycolysis?","Phosphofructokinase-1 (PFK-1)"],
+ ["Net ATP from one glucose in glycolysis?","2 ATP (plus 2 NADH)"],
+ ["Rate-limiting enzyme of the TCA cycle?","Isocitrate dehydrogenase"],
+ ["Rate-limiting enzyme of gluconeogenesis?","Fructose-1,6-bisphosphatase"],
+ ["Rate-limiting enzyme of cholesterol synthesis?","HMG-CoA reductase"],
+ ["Rate-limiting enzyme of the urea cycle?","Carbamoyl phosphate synthetase I (needs N-acetylglutamate)"],
+ ["Rate-limiting enzyme of the pentose phosphate pathway?","Glucose-6-phosphate dehydrogenase"],
+ ["Rate-limiting enzyme of fatty acid synthesis?","Acetyl-CoA carboxylase"],
+ ["Rate-limiting enzyme of heme synthesis?","ALA synthase (PLP, inhibited by heme)"],
+ ["Rate-limiting enzyme of glycogenolysis?","Glycogen phosphorylase"],
+ ["Enzyme deficient in phenylketonuria?","Phenylalanine hydroxylase (BH4)"],
+ ["Which ETC complex does NOT pump protons?","Complex II (succinate dehydrogenase)"],
+ ["Cofactor of aminotransferases (ALT/AST)?","PLP (vitamin B6)"],
+ ["How does the brain detoxify ammonia?","Glutamine synthetase: glutamate + NH₃ + ATP → glutamine"],
+ ["Precursor of serotonin and melatonin?","Tryptophan (tryptophan hydroxylase, BH4)"],
+ ["Catecholamine order from tyrosine?","DOPA → dopamine → noradrenaline → adrenaline (PNMT, SAM)"]];
+const DEV=[
+ ["phone","Phone in view","instant","hands"],["glow","Watch screen lit","instant","hands"],["touch","Pressing the watch","strong","hands"],
+ ["band","Watch band showing","strong","hands"],["sleeve","Sleeve pulled up","strong","hands"],
+ ["knock","Double fist clench","strong","hands"],["check","Watch-check arm lift","strong","hands"],
+ ["under","Hand under the bench (seen)","strong","lap"],
+ ["glasses","Glasses frames","info","face"],["chunky","Thick smart-glasses frames","info","face"],["temple","Touching glasses arm","strong","face"],
+ ["lens","Display glow on lens","strong","face"],["led","Glasses LED / camera light","strong","face"],["second","Second person","instant","face"]];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const wrap=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a};
+const pick=a=>a[Math.random()*a.length|0];
+
+/* ================= AUDIO ================= */
+let AC,master,verbIn,ambGain;
+function audio(){if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.9;
+  // gentle limiter: nothing clips or blasts on laptop speakers at full volume
+  const lim=AC.createDynamicsCompressor();lim.threshold.value=-12;lim.knee.value=10;lim.ratio.value=5;lim.attack.value=.002;lim.release.value=.2;
+  master.connect(lim);lim.connect(AC.destination);
+  // the room itself: a ~7×9 m classroom with hard walls (early reflections, ~0.65 s decay, highs die faster)
+  const cv=AC.createConvolver();cv.buffer=roomIR();verbIn=AC.createGain();verbIn.gain.value=.55;verbIn.connect(cv);cv.connect(master);
+  ambGain=AC.createGain();ambGain.gain.value=0;ambGain.connect(master);startRoomTone()}AC.resume()}
+function roomIR(){const sr=AC.sampleRate,len=Math.floor(sr*1.1),ir=AC.createBuffer(2,len,sr);
+  for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);let a=0,b=0;
+    for(let i=0;i<len;i++){const t=i/sr,n=Math.random()*2-1;a+=.06*(n-a);b+=.3*(n-b);
+      d[i]=(a*3.2*Math.exp(-t/.095)+(b-a)*1.1*Math.exp(-t/.065)+(n-b)*.45*Math.exp(-t/.03))*Math.min(1,t/.012)*.3}
+    for(const [ms,amp] of [[3.2,.5],[6.8,.38],[10.1,.3],[13.7,.25],[18.9,.19],[24.4,.15],[30.6,.11],[37.9,.08],[46,.06]]){const k=Math.floor(sr*ms*(ch?1.06:1)/1000);if(k<len)d[k]+=amp*(Math.random()<.5?-1:1)}}
+  return ir}
+// faint ventilation/room air, so the room never sounds "digitally" silent (Room ambience slider)
+function startRoomTone(){const sr=AC.sampleRate,len=sr*8,f=Math.floor(sr*.5),b=AC.createBuffer(2,len,sr);
+  for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);let br=0,lp=0;
+    for(let i=0;i<len;i++){const n=Math.random()*2-1;br=(br+.02*n)/1.02;lp+=.04*(n-lp);d[i]=br*2.2+lp*.25}
+    for(let i=0;i<f;i++){const k=i/f;d[i]=d[i]*k+d[len-f+i]*(1-k)}}
+  const s=AC.createBufferSource();s.buffer=b;s.loop=true;s.loopEnd=(len-f)/sr;const lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.value=900;s.connect(lp);lp.connect(ambGain);s.start()}
+function tone(f,d,type="square",v=.5,when=0){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime+when);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+when+d);o.connect(g);g.connect(master);o.start(AC.currentTime+when);o.stop(AC.currentTime+when+d+.05)}
+const sfxVol=()=>(+$("sfxVol").value||0)/100;
+// Laptop speakers can't reproduce true 3D (that needs headphones), so in speaker mode every sound is shaped
+// with cues you CAN hear on two speakers: strong left/right panning, loudness and brightness for distance,
+// and a consistent "behind you" colour (muffled, roomier). Learn: bright + dry = in front, dull + echoey = behind.
+const _rt=new window.THREE.Vector3();
+function spatial(x,y,z,gain,opts={}){if($("audioMode").value==="headphones")return spatialHRTF(x,y,z,gain,opts);
+  const {lp=null,verb=.18}=opts;camera.getWorldDirection(_rt);const fx=_rt.x,fz=_rt.z,fl=Math.hypot(fx,fz)||1;
+  const dx=x-camera.position.x,dz=z-camera.position.z,d=Math.max(.3,Math.hypot(dx,dz));
+  const front=(dx*fx+dz*fz)/fl/d,right=(dx*-fz+dz*fx)/fl/d,behind=front<-.15;
+  const g=AC.createGain();g.gain.value=gain*1.6/(1+.9*Math.max(0,d-1))*(behind?.75:1);
+  const f=AC.createBiquadFilter();f.type="lowpass";f.frequency.value=Math.min(lp||12000,behind?clamp(2600-d*120,1200,2600):clamp(11000-d*900,3500,11000));f.Q.value=.5;
+  const p=AC.createStereoPanner();p.pan.value=clamp(right*1.35,-1,1);
+  f.connect(g);g.connect(p);p.connect(master);
+  const vs=AC.createGain();vs.gain.value=verb*(behind?2.2:1)*(1+d/5)*(d<1.2?.6:1);p.connect(vs);vs.connect(verbIn);return f}
+function spatialHRTF(x,y,z,gain,{lp=null,verb=.18}={}){
+  const g=AC.createGain();g.gain.value=gain;let head=g;
+  if(lp){const f=AC.createBiquadFilter();f.type="lowpass";f.frequency.value=lp;f.connect(g);head=f}
+  const p=AC.createPanner();p.panningModel="HRTF";p.distanceModel="inverse";p.refDistance=1;p.rolloffFactor=1.1;p.maxDistance=25;
+  if(p.positionX){p.positionX.value=x;p.positionY.value=y;p.positionZ.value=z}else p.setPosition(x,y,z);
+  g.connect(p);p.connect(master);const vs=AC.createGain();vs.gain.value=verb;p.connect(vs);vs.connect(verbIn);return head}
+const _fw=new window.THREE.Vector3();
+function updateListener(){if(!AC)return;const L=AC.listener,p=camera.position;camera.getWorldDirection(_fw);
+  if(L.positionX){L.positionX.value=p.x;L.positionY.value=p.y;L.positionZ.value=p.z;L.forwardX.value=_fw.x;L.forwardY.value=_fw.y;L.forwardZ.value=_fw.z;L.upX.value=0;L.upY.value=1;L.upZ.value=0}
+  else{L.setPosition(p.x,p.y,p.z);L.setOrientation(_fw.x,_fw.y,_fw.z,0,1,0)}}
+
+// ---- physical-model helpers: a short impact excites a few damped resonances. That is how real steps, knocks and clicks sound. ----
+function exciteBuf(len,sr,at,dur,fc){const x=new Float32Array(len),n0=Math.floor(at*sr),n=Math.max(2,Math.floor(dur*sr)),a=1-Math.exp(-2*Math.PI*fc/sr);let lp=0;
+  for(let i=0;i<n&&n0+i<len;i++){lp+=a*((Math.random()*2-1)-lp);x[n0+i]=lp*(.5-.5*Math.cos(2*Math.PI*i/n))}return x}
+function modal(x,sr,modes,jit=.05){const out=new Float32Array(x.length),tmp=new Float32Array(x.length);
+  for(const [f0,t0,a0] of modes){const f=f0*(1+rnd(-jit,jit)),t60=t0*rnd(.85,1.15),amp=a0*rnd(.85,1.15);
+    const r=Math.exp(-6.91/(t60*sr)),w=2*Math.PI*f/sr,a1=2*r*Math.cos(w),a2=r*r;let y1=0,y2=0,pk=0;
+    for(let i=0;i<x.length;i++){const y=x[i]+a1*y1-a2*y2;y2=y1;y1=y;tmp[i]=y;const ay=y<0?-y:y;if(ay>pk)pk=ay}
+    const k=amp/(pk||1);for(let i=0;i<x.length;i++)out[i]+=tmp[i]*k}
+  return out}
+function biq(x,type,f,Q=.707){const sr=AC.sampleRate,w=2*Math.PI*Math.min(f,sr*.45)/sr,cw=Math.cos(w),al=Math.sin(w)/(2*Q);let b0,b1,b2;const a0=1+al,a1=-2*cw,a2=1-al;
+  if(type==="lp"){b0=(1-cw)/2;b1=1-cw;b2=b0}else if(type==="hp"){b0=(1+cw)/2;b1=-(1+cw);b2=b0}else{b0=al;b1=0;b2=-al}
+  const y=new Float32Array(x.length);let x1=0,x2=0,y1=0,y2=0;for(let i=0;i<x.length;i++){const v=(b0*x[i]+b1*x1+b2*x2-a1*y1-a2*y2)/a0;x2=x1;x1=x[i];y2=y1;y1=v;y[i]=v}return y}
+function normPk(x){let pk=0;for(const v of x){const a=v<0?-v:v;if(a>pk)pk=a}if(pk)for(let i=0;i<x.length;i++)x[i]/=pk;return x}
+function toBuffer(arr,peak=.85){const b=AC.createBuffer(1,arr.length,AC.sampleRate),c=b.getChannelData(0);let pk=0;for(let i=0;i<arr.length;i++)if(!Number.isFinite(arr[i]))arr[i]=0;
+  for(let i=0;i<arr.length;i++){const v=arr[i]<0?-arr[i]:arr[i];if(v>pk)pk=v}const fl=Math.floor(AC.sampleRate*.03);
+  for(let i=0;i<arr.length;i++)c[i]=arr[i]*peak/(pk||1)*Math.min(1,(arr.length-i)/fl);return b}
+
+// ---- Footsteps, modelled per shoe type ----
+// heel strike excites floor + shoe resonances; the foot rolls; the forefoot lands ~0.1 s later; soles scuff slightly;
+// trainers squeak now and then; heels give a sharp click. 12 variations, alternate feet, uneven timing.
+const SHOES={
+ soft:{heelDur:.007,modes:[[80,.035,.38],[155,.035,.5],[320,.04,1],[620,.03,.78],[1180,.018,.3]],toe:[.09,.13],toeAmp:.5,clickLp:900,direct:.22,scuffF:1500,scuff:.06,squeak:.06,level:.9},
+ hard:{heelDur:.003,modes:[[90,.065,.8],[200,.05,.7],[520,.035,.55],[1250,.025,.4],[2400,.016,.18]],toe:[.1,.14],toeAmp:.45,clickLp:2200,direct:.35,scuffF:2200,scuff:.05,squeak:0,level:1},
+ heels:{heelDur:.0012,modes:[[115,.05,.3],[250,.04,.26],[1150,.035,.3],[2550,.04,.75],[3800,.03,.5],[5200,.02,.22]],toe:[.12,.17],toeAmp:.28,clickLp:6000,direct:.6,scuffF:3000,scuff:.02,squeak:0,level:1}};
+let STEPS=[],STEP_TYPE=null,lastStepV=-1;
+function buildSteps(){const type=$("shoeSel").value,S=SHOES[type],sr=AC.sampleRate,len=Math.floor(sr*.5);STEPS=[];STEP_TYPE=type;
+  for(let v=0;v<12;v++){
+    const td=rnd(...S.toe),heel=exciteBuf(len,sr,0,S.heelDur*rnd(.8,1.3),20000),toe=exciteBuf(len,sr,td,S.heelDur*rnd(1.6,3),20000);
+    const hm=modal(heel,sr,S.modes,.06),tm=modal(toe,sr,S.modes.map(([f,t,a])=>[f*rnd(1.05,1.2),t*.8,a*(f>1000?.4:1)]),.06);
+    // the impact itself (what makes a heel "click" or a trainer "thud"), filtered to the shoe's hardness
+    const imp=new Float32Array(len);for(let i=0;i<len;i++)imp[i]=heel[i]+toe[i]*.5;const click=normPk(biq(biq(imp,"lp",S.clickLp),"lp",S.clickLp));
+    // sole friction during the roll: a soft band of noise, not hiss
+    const nz=new Float32Array(len);for(let i=0;i<len;i++){const t=i/sr;nz[i]=t>.008&&t<td+.1?(Math.random()*2-1)*Math.sin(Math.PI*(t-.008)/(td+.092)):0}
+    const scuff=normPk(biq(nz,"bp",S.scuffF,.9)),sc=S.scuff*rnd(.5,1.5);
+    const y=new Float32Array(len);for(let i=0;i<len;i++)y[i]=hm[i]+tm[i]*S.toeAmp+click[i]*S.direct*2.2+scuff[i]*sc*2;
+    if(Math.random()<S.squeak){const t0=td+rnd(-.02,.02),du=rnd(.04,.09),f0=rnd(1700,2300),f1=f0*rnd(1.15,1.4);let ph=0;
+      for(let i=Math.floor(t0*sr);i<Math.min(len,Math.floor((t0+du)*sr));i++){const k=clamp((i/sr-t0)/du);ph+=2*Math.PI*(f0+(f1-f0)*k)/sr;y[i]+=Math.sin(ph)*Math.sin(Math.PI*k)*.22}}
+    STEPS.push(toBuffer(y,.85*S.level))}}
+function footstep(x,z,foot=0){if(!AC)return;if(!STEPS.length||STEP_TYPE!==$("shoeSel").value)buildSteps();
+  let v;do{v=Math.random()*STEPS.length|0}while(v===lastStepV);lastStepV=v;
+  const d=Math.hypot(x-YOU.x,z-YOU.z),s=AC.createBufferSource();s.buffer=STEPS[v];s.playbackRate.value=rnd(.97,1.03)*(foot?1.015:1);
+  s.connect(spatial(x,.03,z,.2*sfxVol()*rnd(.85,1),{lp:clamp(9000-d*700,2200,9000),verb:.3}));s.start();
+  if(Math.random()<.12)rustle(x,z,.012)}
+
+// ---- other room sounds ----
+let SND=null;
+function buildSnd(){const sr=AC.sampleRate,N=s=>Math.floor(sr*s);
+  // page turn: the lift crinkles, a soft swoosh through the air, a light slap as it lands
+  const flip=new Float32Array(N(.5));{const nz=new Float32Array(flip.length);for(let i=0;i<nz.length;i++)nz[i]=Math.random()*2-1;const sw=biq(biq(nz,"bp",1800,.6),"lp",4500);
+    for(let i=0;i<flip.length;i++){const t=i/sr;flip[i]=sw[i]*Math.pow(Math.sin(Math.PI*clamp((t-.05)/.33)),1.5)*.35+(((t<.09)||(t>.34&&t<.42))&&Math.random()<.004?(Math.random()*2-1):0)}
+    const imp=flip.map(v=>Math.abs(v)>.4?v:0),crk=modal(imp,sr,[[2400,.004,1],[3600,.003,.6],[1500,.005,.5]],.1),slap=biq(exciteBuf(flip.length,sr,.4,.012,20000),"lp",900);
+    for(let i=0;i<flip.length;i++)flip[i]+=crk[i]*.5+slap[i]*1.2}
+  // pen tapping a clipboard: a hard little knock
+  const tap=modal(exciteBuf(N(.09),sr,0,.0008,20000),sr,[[820,.035,1],[1950,.02,.6],[3400,.012,.35]],.05);
+  // lab-coat fabric swish
+  const rus=new Float32Array(N(.28));{const nz=new Float32Array(rus.length);for(let i=0;i<nz.length;i++)nz[i]=Math.random()*2-1;const bp=biq(nz,"bp",2200,.7);for(let i=0;i<rus.length;i++){const t=i/sr;rus[i]=bp[i]*Math.sin(Math.PI*t/.28)*(.6+.4*Math.sin(t*37+Math.sin(t*13)*3))}}
+  // someone writing a few words: short scratchy strokes (2–7 kHz) with small lifts between them
+  const wr=new Float32Array(N(1.8));{const env=new Float32Array(wr.length);let t=rnd(.02,.08);
+    while(t<1.72){const du=rnd(.05,.2),am=rnd(.5,1),fm=rnd(6,14);for(let i=N(t);i<Math.min(env.length,N(t+du));i++){const k=clamp((i/sr-t)/du);env[i]=am*Math.pow(Math.sin(Math.PI*k),.7)*(.75+.25*Math.sin(2*Math.PI*fm*(i/sr)))}t+=du+rnd(.03,.17)}
+    const nz=new Float32Array(wr.length);for(let i=0;i<nz.length;i++)nz[i]=(Math.random()*2-1);const bp=biq(biq(nz,"bp",2900,.8),"lp",5000);for(let i=0;i<wr.length;i++)wr[i]=bp[i]*env[i]}
+  // chair legs dragging on vinyl (stick-slip)
+  const scr=new Float32Array(N(.42));{let ph=0;const x=new Float32Array(scr.length);for(let i=0;i<x.length;i++){const t=i/sr;ph+=(55+25*Math.sin(t*9))/sr;if(ph>=1){ph-=1;x[i]=Math.random()*.8+.2}}
+    const m=modal(x,sr,[[380,.02,1],[1050,.015,.6],[2300,.01,.35]],.05);for(let i=0;i<scr.length;i++)scr[i]=m[i]*Math.sin(Math.PI*i/scr.length)}
+  SND={flip:toBuffer(flip,.8),tap:toBuffer(tap,.8),rustle:toBuffer(rus,.7),write:toBuffer(wr,.7),scrape:toBuffer(scr,.75)};
+  // wall clock: a small plastic quartz movement, a short bright "tk" with a little body resonance (tick and tock differ slightly)
+  SND.tick=[0,1].map(k=>{const x=exciteBuf(N(.1),sr,0,.0006,20000),m=modal(x,sr,[[3050*(k?1.05:1),.02,1],[4400,.012,.45],[1220,.028,.5],[620,.02,.25]],.02),cl=normPk(biq(x,"bp",3200,1.2));
+    for(let i=0;i<m.length;i++)m[i]+=cl[i]*.35;return toBuffer(m,.8)})}
+function playAt(buf,x,y,z,gain,{lp=null,hp=null,rate=1,verb=.2}={}){if(!AC)return;const s=AC.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;let node=spatial(x,y,z,gain*sfxVol(),{lp,verb});
+  if(hp){const h=AC.createBiquadFilter();h.type="highpass";h.frequency.value=hp;h.connect(node);node=h}s.connect(node);s.start()}
+function rustle(x,z,g){if(!AC)return;if(!SND)buildSnd();playAt(SND.rustle,x,1.05,z,g,{hp:900,rate:rnd(.85,1.15)})}
+function paperFlip(x,z){if(!AC)return;if(!SND)buildSnd();playAt(SND.flip,x,1.15,z,.16,{rate:rnd(.9,1.1)})}
+function clipTap(x,z){if(!AC)return;if(!SND)buildSnd();const n=1+(Math.random()*3|0);for(let i=0;i<n;i++)setTimeout(()=>playAt(SND.tap,x,1.1,z,.12,{rate:rnd(.92,1.08)}),i*rnd(120,200))}
+function penWrite(x,z){if(!AC)return;if(!SND)buildSnd();playAt(SND.write,x,.9,z,.022,{rate:rnd(.9,1.1),verb:.08})}
+function chairScrape(x,z){if(!AC)return;if(!SND)buildSnd();playAt(SND.scrape,x,.2,z,.14,{rate:rnd(.9,1.1)})}
+let tickN=0;function clockTick(){if(!AC)return;if(!SND)buildSnd();playAt(SND.tick[tickN++&1],CLOCK.x,CLOCK.y,CLOCK.z,.3,{verb:.18})}
+function alarm(){for(let i=0;i<3;i++)tone(i%2?660:880,.12,"square",.35,i*.14)}
+
+/* ================= VOICE ================= */
+const LINES={
+ start:["Okay everyone, you may begin. Phones away, eyes on your own paper.","Your time starts now. Good luck."],
+ stare:["Is there a problem?","Can I help you with something?","Eyes on your own paper, please.","Why aren't you writing?"],
+ think:["Keep going. You're running out of time.","Hmm. Not much on your page."],
+ sus:["Hmm.","Hands where I can see them, please.","Eyes on your own work.","I'm watching you.","Mm-hm."],
+ snap:["Why did you look up so fast?","That was quick. What were you looking at?"],
+ under:["Where's your other hand?","Both hands on the desk, please."],
+ cmd:["Hands flat on the desk, please. Now.","Everyone, both hands on the table."],
+ caught:["Right. That's enough.","Stop. I saw that.","Okay. Hand it over.","Seriously? Don't even try it."],
+ glasses:["Those look like smart glasses. Take them off, please."],
+ handout:["Okay everyone, I'm handing out the papers now. One essay question each."],
+ give:["Here you go.","There you are. Good luck."],
+ collect:["Done? Okay, I'll take that. Here's the pathway."],
+ timeup:["Time's up for the essays. Pens down, I'm collecting."],
+ pathEnd:["Time's up. Pens down, please."],
+ approach:["Hmm."]};
+const SPOKEN={
+ "She saw your eyes go to your watch":"What are you looking at?","You bowed your head toward your lap":"What's in your lap?","She saw your hidden hand while you looked down":"What's in your hand under there?",
+ "Your head sank toward your lap":"Why is your head down there?","You turned your head toward your wrist":"What are you looking at on your wrist?",
+ "Your eyes were down while she watched":"Your eyes keep dropping.","Your eyes wandered sideways":"Eyes on your own paper.",
+ "Your wrist came up":"What's on your wrist?","You moved too much":"Stop fidgeting.","You kept staring at her":"Why do you keep looking at me?",
+ "Phone in view":"Is that a phone?","Watch screen lit":"Your watch is lit up.","Touching the watch":"Stop touching your watch.",
+ "Double clench / pinch":"What are you doing with your hand?","Watch-check arm pose":"Checking the time, are we?","Watch band showing":"What's that on your wrist?","Sleeve pulled up":"Why are you pulling your sleeve up?","Pressing the watch":"Stop touching your watch.","Double fist clench":"What are you doing with your hand?","Watch-check arm lift":"Checking the time, are we?",
+ "Hand under the bench (seen)":"I can see your hand under the desk.","Touching glasses arm":"Hands away from your glasses.",
+ "Display glow on lens":"Your glasses are glowing.","Glasses LED / camera light":"Is your glasses camera on?","Second person":"Who is that next to you?",
+ "You didn't put your hands down":"I said both hands on the desk."};
+const REC_CATS=["start","stare","sus","snap","under","cmd","caught","think"];
+let tts=null,ttsState="idle",ttsVoice="af_heart";const vcache=new Map(),genQ=[];let genBusy=false;
+const recBufs={};REC_CATS.forEach(c=>recBufs[c]=[]);
+function vstatus(t){for(const id of ["voiceStatus","voiceStatus2","voiceStatus3"])$(id).textContent=t}
+const ALL_TEXT=()=>[...LINES.handout,...LINES.give,...LINES.collect,...LINES.caught,...LINES.timeup,...LINES.pathEnd,...LINES.stare,...LINES.sus,...LINES.snap,...LINES.under,...LINES.cmd,...LINES.think,...LINES.glasses,...Object.values(SPOKEN)];
+async function initTTS(){
+  if(ttsState!=="idle")return;ttsState="loading";vstatus("Loading natural voice model… (first time about 90 MB)");
+  try{
+    const mod=await import("https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js");
+    const gpu=!!navigator.gpu;
+    const opts=(dev)=>({dtype:dev==="webgpu"?"fp32":"q8",device:dev,progress_callback:p=>{if(p&&p.status==="progress"&&p.file&&/onnx/.test(p.file))vstatus(`Downloading voice model… ${Math.round(p.progress||0)}%`)}});
+    try{tts=await mod.KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX",opts(gpu?"webgpu":"wasm"))}
+    catch(e){console.warn("webgpu tts failed",e);tts=await mod.KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX",opts("wasm"))}
+    ttsState="ready";ALL_TEXT().forEach(t=>queueGen(t));
+  }catch(e){console.warn(e);ttsState="failed";vstatus("Natural voice couldn't load (needs internet the first time). Using the browser voice for now.")}
+}
+function queueGen(t){if(!vcache.has(t)&&!genQ.includes(t))genQ.push(t);pumpGen()}
+async function pumpGen(){if(genBusy||ttsState!=="ready"||!genQ.length)return;genBusy=true;
+  const t=genQ.shift(),key=ttsVoice+"|"+t;
+  try{const a=await tts.generate(t,{voice:ttsVoice});audio();const buf=AC.createBuffer(1,a.audio.length,a.sampling_rate);buf.copyToChannel(a.audio,0);vcache.set(key,buf)}catch(e){console.warn("gen",e)}
+  const total=ALL_TEXT().length,done=ALL_TEXT().filter(x=>vcache.has(ttsVoice+"|"+x)).length;
+  vstatus(done<total?`Preparing her lines… ${done}/${total} (you can start anyway)`:"Natural voice ready.");
+  genBusy=false;setTimeout(pumpGen,30)}
+let voiceBusyUntil=0;
+function playBuf(buf,when=0){audio();const s=AC.createBufferSource();s.buffer=buf;
+  s.connect(spatial(EX.x,1.65,EX.z,2.6,{verb:.25}));s.start(AC.currentTime+when);
+  voiceBusyUntil=performance.now()+(when+buf.duration)*1000;return buf.duration}
+function browserSay(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));
+  u.voice=vs.find(v=>/natural|neural/i.test(v.name)&&/aria|jenny|sonia|libby|michelle|female/i.test(v.name))||vs.find(v=>/natural|online/i.test(v.name))||vs.find(v=>/female|samantha|zira|google uk english female/i.test(v.name))||vs[0]||null;
+  u.rate=.95;u.pitch=1.05;speechSynthesis.speak(u)}catch(e){}}
+// speak(cat or text). Returns true if something was spoken.
+function speak(catOrText,{urgent=false,then=null}={}){
+  const now=performance.now();if(!urgent&&now<voiceBusyUntil+800)return false;
+  const mode=$("voiceSel").value,isCat=!!LINES[catOrText],text=isCat?pick(LINES[catOrText]):catOrText;
+  if(mode==="rec"){const arr=isCat?recBufs[catOrText]:null;if(arr&&arr.length){playBuf(pick(arr));return true}return false}
+  if(mode==="browser"||ttsState==="failed"){browserSay(then?text+" "+then:text);voiceBusyUntil=now+2500;return true}
+  const b=vcache.get(ttsVoice+"|"+text);if(!b){queueGen(text);return false}
+  const dur=playBuf(b);if(then){const b2=vcache.get(ttsVoice+"|"+then);if(b2)playBuf(b2,dur+.25);else queueGen(then)}return true}
+$("voiceSel").onchange=()=>{const v=$("voiceSel").value;if(v.includes("_")){ttsVoice=v;if(ttsState==="ready"){genQ.length=0;ALL_TEXT().forEach(queueGen)}else initTTS()}};
+$("testVoice").onclick=async()=>{audio();const v=$("voiceSel").value;
+  if(v==="browser")return browserSay("Eyes on your own paper, please. I won't ask twice.");
+  if(v==="rec"){const any=REC_CATS.flatMap(c=>recBufs[c]);if(any.length)playBuf(pick(any));else vstatus("No recordings yet. Record some lines below.");return}
+  ttsVoice=v;await initTTS();const t="Eyes on your own paper, please. I won't ask twice.";
+  if(ttsState==="ready"){vstatus("Generating test line…");const a=await tts.generate(t,{voice:ttsVoice});const buf=AC.createBuffer(1,a.audio.length,a.sampling_rate);buf.copyToChannel(a.audio,0);playBuf(buf);vstatus("Natural voice ready.");pumpGen()}};
+/* --- recordings (IndexedDB) --- */
+const REC_PROMPTS={start:"Okay everyone, you may begin. Phones away.",stare:"Is there a problem? Eyes on your own paper.",sus:"Hmm. I'm watching you.",snap:"Why did you look up so fast?",under:"Where's your other hand? Both hands on the desk.",cmd:"Hands flat on the desk, please. Now.",caught:"Right, that's enough. Hand it over.",think:"Keep going. You're running out of time."};
+let db=null;
+function idb(){return new Promise(res=>{try{const r=indexedDB.open("proctorVoice",1);r.onupgradeneeded=()=>r.result.createObjectStore("clips",{autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
+async function loadRecs(){db=await idb();if(!db)return;const tx=db.transaction("clips").objectStore("clips").openCursor();
+  tx.onsuccess=async e=>{const c=e.target.result;if(!c){renderRec();return}const {cat,blob}=c.value;try{audio();const buf=await AC.decodeAudioData(await blob.arrayBuffer());recBufs[cat]&&recBufs[cat].push(buf)}catch(_){}c.continue()}}
+function renderRec(){$("recList").innerHTML=REC_CATS.map(c=>`<div class="rec"><div><span>"${REC_PROMPTS[c]}"</span><em>${recBufs[c].length} take(s)</em></div><button class="small" data-rec="${c}">Record</button><button class="small" data-clear="${c}">Clear</button></div>`).join("")}
+let mediaRec=null,recCat=null,recChunks=[];
+$("recList").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;audio();
+  if(b.dataset.clear){recBufs[b.dataset.clear]=[];if(db){const st=db.transaction("clips","readwrite").objectStore("clips");st.openCursor().onsuccess=ev=>{const c=ev.target.result;if(!c)return;if(c.value.cat===b.dataset.clear)c.delete();c.continue()}}renderRec();return}
+  const cat=b.dataset.rec;
+  if(mediaRec&&recCat===cat){mediaRec.stop();return}
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});recChunks=[];recCat=cat;
+    mediaRec=new MediaRecorder(st);mediaRec.ondataavailable=ev=>recChunks.push(ev.data);
+    mediaRec.onstop=async()=>{st.getTracks().forEach(t=>t.stop());const blob=new Blob(recChunks,{type:mediaRec.mimeType});mediaRec=null;
+      try{const buf=await AC.decodeAudioData(await blob.arrayBuffer());recBufs[cat].push(buf);if(db)db.transaction("clips","readwrite").objectStore("clips").add({cat,blob})}catch(_){}renderRec()};
+    mediaRec.start();b.textContent="Stop";}catch(err){vstatus("Microphone not available: "+err.message)}});
+renderRec();loadRecs();
+
+/* ================= CAMERA ================= */
+let video=$("vid"),camOv=$("camOv"),cctx=camOv.getContext("2d"),stream=null;
+async function listCams(){try{const ds=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="videoinput");
+  const cur=stream&&stream.getVideoTracks()[0]?.getSettings().deviceId;
+  const html=ds.map((d,i)=>`<option value="${d.deviceId}">${(d.label||"Camera "+(i+1)).replace(/[<>&]/g,"")}</option>`).join("")||'<option value="">Default camera</option>';
+  for(const id of ["camSel","camSel2"]){$(id).innerHTML=html;if(cur)$(id).value=cur}}catch(e){}}
+async function openCam(deviceId){if(stream)stream.getTracks().forEach(t=>t.stop());
+  const v={width:{ideal:1280},height:{ideal:720}};if(deviceId)v.deviceId={exact:deviceId};
+  stream=await navigator.mediaDevices.getUserMedia({video:v});video.srcObject=stream;await video.play();lastVT=-1;listCams()}
+$("camRefresh").onclick=listCams;
+for(const id of ["camSel","camSel2"])$(id).onchange=async e=>{try{await openCam(e.target.value)}catch(err){$("err").textContent="Couldn't open that camera: "+err.message}};
+try{navigator.mediaDevices.ondevicechange=listCams}catch(e){}
+listCams();
+
+/* ================= VISION ================= */
+let face,pose,hands,objs;
+const MP="https://storage.googleapis.com/mediapipe-models/";
+async function initVision(status){
+  const fs=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+  const mk=async(del)=>{
+    status("Loading face model…");
+    face=await FaceLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MP+"face_landmarker/face_landmarker/float16/1/face_landmarker.task",delegate:del},runningMode:"VIDEO",numFaces:2,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true});
+    status("Loading body model…");
+    pose=await PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MP+"pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",delegate:del},runningMode:"VIDEO",numPoses:1});
+    status("Loading hand model…");
+    hands=await HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:MP+"hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:del},runningMode:"VIDEO",numHands:2});
+    status("Loading phone detector…");
+    objs=await ObjectDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:MP+"object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite",delegate:del},runningMode:"VIDEO",scoreThreshold:.22,maxResults:6});
+  };
+  try{await mk("GPU")}catch(e){console.warn("GPU failed, using CPU",e);await mk("CPU")}
+}
+const px=document.createElement("canvas"),pctx=px.getContext("2d",{willReadFrequently:true});
+let IMG=null,IW=0,IH=0;const SCALE_W=640;
+function grab(){const vw=video.videoWidth,vh=video.videoHeight,s=Math.min(1,SCALE_W/vw);IW=Math.round(vw*s);IH=Math.round(vh*s);if(px.width!==IW||px.height!==IH){px.width=IW;px.height=IH}pctx.drawImage(video,0,0,IW,IH);IMG=pctx.getImageData(0,0,IW,IH).data}
+function box(cx,cy,hw,hh){return [Math.max(0,cx-hw|0),Math.max(0,cy-hh|0),Math.min(IW-1,cx+hw|0),Math.min(IH-1,cy+hh|0)]}
+function lumAt(x,y){const i=(y*IW+x)*4;return .299*IMG[i]+.587*IMG[i+1]+.114*IMG[i+2]}
+function stats(cx,cy,hw,hh,skin,stepN=2){
+  const [x0,y0,x1,y1]=box(cx,cy,hw,hh);let n=0,sum=0,br=0,sk=0,hot=0,cr=0,cb=0;
+  for(let y=y0;y<=y1;y+=stepN)for(let x=x0;x<=x1;x+=stepN){const i=(y*IW+x)*4,r=IMG[i],g=IMG[i+1],b=IMG[i+2];
+    const Y=.299*r+.587*g+.114*b,Cr=128+.5*r-.4187*g-.0813*b,Cb=128-.1687*r-.3313*g+.5*b;
+    n++;sum+=Y;cr+=Cr;cb+=Cb;if(Y>215)br++;if(Y>242)hot++;
+    if(skin&&Y>45&&Math.abs(Cr-skin.cr)<13&&Math.abs(Cb-skin.cb)<13)sk++}
+  return n?{lum:sum/n,bright:br/n,hot,skin:sk/n,cr:cr/n,cb:cb/n}:{lum:0,bright:0,hot:0,skin:0,cr:128,cb:128}}
+function vgrad(cx,cy,hw,hh){const [x0,y0,x1,y1]=box(cx,cy,hw,hh);let n=0,s=0;
+  for(let y=y0;y<y1-2;y+=2)for(let x=x0;x<=x1;x+=2){s+=Math.abs(lumAt(x,y+2)-lumAt(x,y));n++}return n?s/n:0}
+
+const raw={gaze:0,side:0,pitch:0,yaw:0,wrist:0,move:0,face:false};
+const ev={};DEV.forEach(d=>ev[d[0]]=false);
+const fx={bridge:0,rim:0,temple:0,lensDiff:0,lensBright:0,led:0};
+const diag={fw:0,nx:.5,ny:.5,top:.5,faceLum:0,frameLum:0,shoulders:false,handsN:0,wristsPose:0,elbows:0,wristY:[null,null]};
+let prevSh=null,lastVT=-1,frameN=0,lastObj=0,phoneHits=[],poseRes=null,handRes=null,faceL=null;
+const watchROI=[null,null],glowBase=[{lum:0,br:0,n:0},{lum:0,br:0,n:0}],fist=[{wasOpen:false,t:[]},{wasOpen:false,t:[]}],pinch=[{closed:false,t:[]},{closed:false,t:[]}];
+let handOnFaceUntil=0,templeT=0,knockUntil=0,skinModel=null,hidden=[false,false],lastSenseT=0,checkT=0,frameEMA=128,phoneRuns=[];
+const HS=[0,1].map(()=>({glowH:[],bandH:[],runH:[],bareN:0,lastC:null,touchT:0,wrH:[],lastTip:null,tIn:false,tStart:0,taps:[],pressUntil:0}));let writingUntil=0;
+let cal={writeHi:14,writeHiCal:14,noseHi:.55,noseHiCal:.55,nyPaper:.5,p0:0,sgn:1,paperD:10,lapThr:20,y0:0,yawThr:18,g0:0,side0:0,wrist0:0,lensDiff:0,led:0,deskY:.8};
+// a hand (or wrist) against the face/head: chin, cheek, temple or forehead
+function nearFace(pt,k=1.1){if(!faceL)return false;const fw=dist(faceL(234),faceL(454))||1,n=faceL(1),top=faceL(10);
+  const chin=faceL(152);if(Math.abs(pt.x-chin.x)<fw*.8&&pt.y>chin.y-fw*.2&&pt.y<chin.y+fw*1.3*Math.min(1,k/.7))return true; // fist or hand under the chin, wrist below it
+  return dist(pt,n)<fw*k||dist(pt,top)<fw*.8||pt.x>Math.min(faceL(234).x,faceL(454).x)-fw*.25&&pt.x<Math.max(faceL(234).x,faceL(454).x)+fw*.25&&pt.y>top.y-fw*.4&&pt.y<faceL(152).y+fw*.3}
+function sense(now){
+  if(!face||video.readyState<2||video.currentTime===lastVT)return;lastVT=video.currentTime;frameN++;
+  grab();
+  const fr=face.detectForVideo(video,now);
+  if(frameN%2===0)poseRes=pose.detectForVideo(video,now);else handRes=hands.detectForVideo(video,now);
+  if(now-lastObj>400){lastObj=now;const o=objs.detectForVideo(video,now),sx=IW/video.videoWidth;phoneHits=(o.detections||[]).filter(d=>{const c=d.categories[0];return c&&c.categoryName==="cell phone"}).map(d=>({b:{x:d.boundingBox.originX*sx,y:d.boundingBox.originY*sx,w:d.boundingBox.width*sx,h:d.boundingBox.height*sx},s:d.categories[0].score,t:now}));
+    phoneRuns.push(phoneHits.some(p=>p.s>=(R?R.phoneThr:.5))?1:0);if(phoneRuns.length>5)phoneRuns.shift()}
+  camOv.width=IW;camOv.height=IH;cctx.clearRect(0,0,IW,IH);const X=$("xray").checked;
+  diag.frameLum=stats(IW/2,IH/2,IW*.45,IH*.45,null,8).lum;
+  raw.face=!!(fr.faceLandmarks&&fr.faceLandmarks.length);ev.second=false;if(fr.faceLandmarks&&fr.faceLandmarks.length>1){const wd=L=>Math.max(...L.map(p=>p.x))-Math.min(...L.map(p=>p.x));ev.second=wd(fr.faceLandmarks[1])>wd(fr.faceLandmarks[0])*.5}
+  faceL=null;
+  if(raw.face){
+    const bs={};for(const c of fr.faceBlendshapes[0].categories)bs[c.categoryName]=c.score;
+    raw.gaze=(bs.eyeLookDownLeft+bs.eyeLookDownRight)/2;raw.gazeUp=(bs.eyeLookUpLeft+bs.eyeLookUpRight)/2;
+    raw.side=Math.max((bs.eyeLookInLeft+bs.eyeLookOutRight)/2,(bs.eyeLookOutLeft+bs.eyeLookInRight)/2);raw.gazeH=((bs.eyeLookInLeft+bs.eyeLookOutRight)-(bs.eyeLookOutLeft+bs.eyeLookInRight))/2;
+    const m=fr.facialTransformationMatrixes[0].data;
+    raw.pitch=Math.atan2(m[6],m[10])*57.3;raw.yaw=Math.asin(clamp(-m[2],-1,1))*57.3;
+    const Lm=fr.faceLandmarks[0],P=i=>({x:Lm[i].x*IW,y:Lm[i].y*IH});faceL=P;
+    const fw=dist(P(234),P(454)),fh=dist(P(10),P(152)),ew=dist(P(33),P(133));
+    diag.fw=fw/IW;diag.nx=Lm[1].x;diag.ny=Lm[1].y;diag.top=Lm[10].y;
+    diag.faceLum=stats(P(1).x,P(1).y,fw*.25,fh*.25).lum;
+    const c1=stats(P(50).x,P(50).y,fw*.06,fh*.04),c2=stats(P(280).x,P(280).y,fw*.06,fh*.04);
+    skinModel={cr:(c1.cr+c2.cr)/2,cb:(c1.cb+c2.cb)/2};
+    const cheekG=Math.max(3,(vgrad(P(50).x,P(50).y,fw*.06,fh*.04)+vgrad(P(280).x,P(280).y,fw*.06,fh*.04))/2);
+    const bx=(P(133).x+P(362).x)/2,by=(P(168).y+P(6).y)/2,bw=dist(P(133),P(362))*.3;
+    fx.bridge=vgrad(bx,by,bw,fh*.04)/cheekG;
+    fx.rim=(vgrad(P(145).x,P(145).y+fh*.045,ew*.6,fh*.025)+vgrad(P(374).x,P(374).y+fh*.045,ew*.6,fh*.025))/2/cheekG;
+    const tL={x:(P(33).x+P(234).x)/2,y:P(33).y},tR={x:(P(263).x+P(454).x)/2,y:P(263).y};
+    fx.temple=(vgrad(tL.x,tL.y,ew*.4,fh*.03)+vgrad(tR.x,tR.y,ew*.4,fh*.03))/2/cheekG;
+    const eL=stats(P(468).x,P(468).y,ew*.55,ew*.35),eR=stats(P(473).x,P(473).y,ew*.55,ew*.35);
+    fx.lensDiff=eR.lum-eL.lum;fx.lensBright=Math.max(eL.bright,eR.bright);
+    const hL={x:P(33).x+(P(33).x-P(133).x)*.8,y:P(33).y-ew*.15},hR={x:P(263).x+(P(263).x-P(362).x)*.8,y:P(263).y-ew*.15};
+    fx.led=Math.max(stats(hL.x,hL.y,ew*.3,ew*.25,null,1).hot,stats(hR.x,hR.y,ew*.3,ew*.25,null,1).hot);
+    ev.glasses=fx.rim>2.6&&fx.bridge>2.4;ev.chunky=ev.glasses&&fx.temple>2.4;
+    ev.lens=ev.glasses&&Math.abs(fx.lensDiff-cal.lensDiff)>28&&fx.lensBright>.1;
+    ev.led=ev.glasses&&fx.led>=4&&fx.led>cal.led+3;
+    if(X){cctx.lineWidth=2;cctx.strokeStyle=ev.glasses?"#ffc53d":"#5fb4ff";cctx.strokeRect(bx-bw,by-fh*.04,bw*2,fh*.08);
+      cctx.fillStyle="#6be3a0";for(const i of [33,133,362,263,1,10,152])cctx.fillRect(P(i).x-2,P(i).y-2,4,4)}
+  }else{ev.glasses=ev.chunky=ev.lens=ev.led=false}
+  let PL=null;diag.shoulders=false;diag.wristsPose=0;diag.elbows=0;diag.wristY=[null,null];
+  const dtS=lastSenseT?Math.min(.2,(now-lastSenseT)/1000):.03;lastSenseT=now;
+  if(poseRes&&poseRes.landmarks&&poseRes.landmarks.length){
+    const Q=poseRes.landmarks[0];PL=i=>({x:Q[i].x*IW,y:Q[i].y*IH,v:Q[i].visibility});
+    diag.shoulders=Q[11].visibility>.55&&Q[12].visibility>.55&&Q[11].y<.98&&Q[12].y<.98;
+    diag.handUpPose=[[15,13,11],[16,14,12]].some(([wi,ei,si])=>{const W={x:Q[wi].x*IW,y:Q[wi].y*IH};const above=Q[wi].visibility>.3&&Q[wi].y<(raw.face?diag.top:Q[0].y-.08)-.02&&!nearFace(W,.7);const elbowUp=Q[ei].visibility>.4&&Q[si].visibility>.5&&Q[ei].y<Q[si].y-.03;return above||elbowUp});
+    diag.elbows=[13,14].filter(i=>Q[i].visibility>.5&&Q[i].y<.99).length;
+    diag.wristsPose=[15,16].filter(i=>Q[i].visibility>.5&&Q[i].y<.98&&Q[i].x>.01&&Q[i].x<.99).length;
+    [15,16].forEach((i,k)=>{diag.wristY[k]=Q[i].visibility>.45?Q[i].y:null;
+      hidden[k]=Q[i].visibility<.35||Q[i].y>.985||(Q[i].y>cal.deskY+.1)});
+    const ls=Q[11],rs=Q[12],sw=Math.hypot(ls.x-rs.x,ls.y-rs.y)||.2,shY=(ls.y+rs.y)/2;
+    let w=0;for(const i of [15,16]){const p=Q[i];if(p.visibility>.5)w=Math.max(w,(shY+sw*1.6-p.y)/sw)}raw.wrist=w;
+    const sh={x:(ls.x+rs.x)/2,y:shY};raw.move=prevSh?Math.hypot(sh.x-prevSh.x,sh.y-prevSh.y)/sw*30:0;prevSh=sh;
+    // watch-check: forearm lifted well ABOVE the desk line, bent toward the face, held for a moment.
+    // Writing (forearm flat on the desk) and hand-on-chin thinking don't count.
+    let chk=false;
+    for(const [s,e,wi] of [[11,13,15],[12,14,16]]){const S=PL(s),E=PL(e),W=PL(wi);if(S.v<.5||E.v<.5||W.v<.5)continue;
+      const a1=Math.atan2(S.y-E.y,S.x-E.x),a2=Math.atan2(W.y-E.y,W.x-E.x);let ang=Math.abs(a1-a2)*57.3;if(ang>180)ang=360-ang;
+      const fore=dist(E,W)||1,swp=sw*IW;
+      const inFront=W.x>Math.min(PL(11).x,PL(12).x)-swp*.3&&W.x<Math.max(PL(11).x,PL(12).x)+swp*.3;
+      const lifted=W.y<(cal.deskY-.1)*IH&&W.y<E.y-fore*.05;
+      const resting=nearFace(W)||raw.handOnFace;
+      const lookingAtIt=raw.gaze-cal.g0>.18||downD>cal.paperD*.5;
+      if(ang<110&&inFront&&lifted&&!resting&&lookingAtIt&&W.y>PL(0).y)chk=true}
+    checkT=chk?checkT+dtS:0;ev.check=checkT>.8;
+    if(X){cctx.fillStyle="#5fb4ff";for(const i of [11,12,13,14,15,16])if(Q[i].visibility>.5)cctx.fillRect(Q[i].x*IW-4,Q[i].y*IH-4,8,8);
+      cctx.strokeStyle="#ffffff55";cctx.setLineDash([6,6]);cctx.beginPath();cctx.moveTo(0,cal.deskY*IH);cctx.lineTo(IW,cal.deskY*IH);cctx.stroke();cctx.setLineDash([])}
+  }else{raw.wrist=0;hidden=[false,false];checkT=0;ev.check=false}
+  watchROI[0]=watchROI[1]=null;
+  const HL=(handRes&&handRes.landmarks)||[],HN=(handRes&&(handRes.handednesses||handRes.handedness))||[];diag.handsN=HL.length;diag.handUp=!!diag.handUpPose||(raw.face&&HL.some(H=>H[0].y<diag.top-.02&&H[9].y<H[0].y&&!nearFace({x:H[0].x*IW,y:H[0].y*IH},.7)));diag.handUpPose=false;
+  const globalJump=Math.abs(diag.frameLum-frameEMA)>7;frameEMA+=(diag.frameLum-frameEMA)*.05;
+  const seen=[false,false];
+  HL.forEach((H,k)=>{
+    const lab=HN[k]&&HN[k][0]&&HN[k][0].categoryName;let slot=lab==="Left"?0:1;if(seen[slot])slot=1-slot;if(seen[slot])return;seen[slot]=true;
+    const Hp=i=>({x:H[i].x*IW,y:H[i].y*IH}),w=Hp(0),m=Hp(9),hl=dist(w,m)||1,S=HS[slot];
+    const onFace=[0,4,5,8,9,12,13,16,17,20].some(i=>nearFace(Hp(i),.75));if(onFace)handOnFaceUntil=now+600;
+    let dir={x:(w.x-m.x)/hl,y:(w.y-m.y)/hl};
+    if(PL){const cand=[[15,13],[16,14]].map(([wi,ei])=>({W:PL(wi),E:PL(ei)})).filter(c=>c.W.v>.4&&c.E.v>.4).sort((a,b)=>dist(a.W,w)-dist(b.W,w))[0];
+      if(cand&&dist(cand.W,w)<hl*2){const d=dist(cand.E,w)||1;dir={x:(cand.E.x-w.x)/d,y:(cand.E.y-w.y)/d}}}
+    const c={x:w.x+dir.x*hl*.5,y:w.y+dir.y*hl*.5},hw=hl*.45,Rr={c,hw,H:Hp,hl,w,dir,glow:false,band:false};watchROI[slot]=Rr;
+    // --- screen glow: a real, sustained brightening of the wrist area only (not the whole frame, not from moving) ---
+    // a lit watch screen = a SUDDEN brightening of a compact spot on a STEADY wrist while the area around it stays dark
+    // (white paper or a light cuff sliding under the wrist, or the room light changing, doesn't count)
+    const st=stats(c.x,c.y,hw,hw,null),ring=stats(c.x,c.y,hw*2,hw*2,null,3),outer=Math.max(0,(ring.bright*16-st.bright*4)/12);
+    const gb=glowBase[slot],moved=S.lastC?dist(S.lastC,c)/hl:0;S.lastC=c;
+    let g=false;
+    if(gb.n<10||moved>.15||globalJump){if(moved>.15)gb.n=Math.min(gb.n,6);gb.lum=gb.n?gb.lum*.8+st.lum*.2:st.lum;gb.br=gb.n?gb.br*.8+st.bright*.2:st.bright;gb.n++}
+    else{g=st.lum-gb.lum>22&&st.bright-gb.br>.06&&st.bright<.6&&outer<.25;if(!g){gb.lum=gb.lum*.93+st.lum*.07;gb.br=gb.br*.93+st.bright*.07}}
+    S.glowH.push(g?1:0);if(S.glowH.length>10)S.glowH.shift();Rr.glow=S.glowH.reduce((a,b)=>a+b,0)>=7;
+    // --- watch band / sleeve: walk from the hand up the forearm and classify skin vs not-skin ---
+    // A little bare wrist then sleeve  = fine.  Skin, then a short non-skin strip, then skin again = a watch band showing.
+    if(skinModel){const seq=[];for(let t=-.2;t<=2.2;t+=.06){const p={x:w.x+dir.x*t*hl,y:w.y+dir.y*t*hl};
+        if(p.x<2||p.y<2||p.x>IW-3||p.y>IH-3){seq.push(null);continue}seq.push(stats(p.x,p.y,hl*.07,hl*.07,skinModel,1).skin>.45)}
+      const i0=Math.round(.2/.06);let i=i0,run=0,miss=0;
+      while(i<seq.length&&seq[i]!==null){if(seq[i]){run+=1+miss;miss=0}else{miss++;if(miss>1)break}i++}
+      const skinRun=run*.06;
+      // look for skin -> short gap -> skin again (3+ samples)
+      let band=false;
+      if(i<seq.length){let gap=miss,j=i+1;while(j<seq.length&&seq[j]===false){gap++;j++}
+        let back=0;while(j<seq.length&&seq[j]){back++;j++}
+        band=skinRun>.05&&gap*.06>=.12&&gap*.06<=.7&&back>=3}
+      S.bandH.push(band?1:0);if(S.bandH.length>12)S.bandH.shift();Rr.band=S.bandH.reduce((a,b)=>a+b,0)>=8;
+      S.runH.push({t:now,r:skinRun});S.runH=S.runH.filter(o=>now-o.t<1600);Rr.run=skinRun;
+      const recent=S.runH.filter(o=>now-o.t<300),older=S.runH.filter(o=>now-o.t>=900);
+      Rr.jump=recent.length&&older.length?Math.min(...recent.map(o=>o.r))-Math.max(...older.map(o=>o.r)):0;
+      S.bareN=skinRun>1.6&&!onFace?S.bareN+1:0;Rr.bare=S.bareN>12;Rr.onFace=onFace}
+    // --- double fist clench (knock-knock style): full open -> fist -> open -> fist within 1.4 s ---
+    const open=[8,12,16,20].reduce((a,t)=>a+dist(Hp(t),w),0)/4/hl,F=fist[slot];
+    if(open>1.7)F.wasOpen=true;
+    if(open<1.05&&F.wasOpen){F.t.push(now);F.wasOpen=false}F.t=F.t.filter(t=>now-t<1400);if(F.t.length>=2){knockUntil=now+1000;F.t=[]}
+    // --- writing: pen grip (thumb and index together), hand down at the desk, fingertip making small strokes ---
+    const pin=dist(Hp(4),Hp(8))/hl,tip=Hp(8),rel={x:tip.x-w.x,y:tip.y-w.y},mv=S.lastTip?Math.hypot(rel.x-S.lastTip.x,rel.y-S.lastTip.y)/hl:0;S.lastTip=rel;
+    const nearDesk=w.y>(cal.deskY-.18)*IH;S.wrH.push(pin<.45&&nearDesk&&mv>.004&&mv<.25?1:0);if(S.wrH.length>30)S.wrH.shift();
+    Rr.writing=S.wrH.reduce((a,b)=>a+b,0)>=10;if(Rr.writing)writingUntil=now+1500;
+  });
+  raw.writing=now<writingUntil;
+  for(let k=0;k<2;k++)if(!seen[k]){glowBase[k].n=0;HS[k].wrH=[];HS[k].lastTip=null;HS[k].glowH=[];HS[k].bandH=[];HS[k].runH=[];HS[k].bareN=0;HS[k].lastC=null;HS[k].touchT=0;HS[k].tIn=false;HS[k].taps=[]}
+  ev.glow=watchROI.some(r=>r&&r.glow);ev.band=watchROI.some(r=>r&&r.band);ev.knock=now<knockUntil;
+  // pressing the watch: the other hand's fingertip TAPS the watch twice within ~1.6 s (press, release, press).
+  // Hands simply resting together or touching for a long time don't count.
+  ev.touch=false;ev.sleeve=false;
+  for(const [a,b] of [[0,1],[1,0]]){const A=watchROI[a],B=watchROI[b],S=HS[a];
+    if(!A||!B){S.tIn=false;S.taps=[];continue}
+    let near=false,onArm=false;for(const t of [4,8,12]){const f=B.H(t);if(dist(f,A.c)<A.hw*1.1)near=true;
+      const mid={x:A.w.x+A.dir.x*A.hl,y:A.w.y+A.dir.y*A.hl};if(dist(f,mid)<A.hl*1.2)onArm=true}
+    if(near&&!S.tIn){S.tIn=true;S.tStart=now}
+    if(!near&&S.tIn){S.tIn=false;const d=now-S.tStart;if(d>60&&d<900)S.taps.push(now)}
+    if(S.tIn&&now-S.tStart>2500)S.tStart=now;
+    S.taps=S.taps.filter(t=>now-t<1600);if(S.taps.length>=2){S.pressUntil=now+1200;S.taps=[]}
+    if(now<S.pressUntil)ev.touch=true;
+    // sleeve being pushed up: the other hand on the forearm while the bare-skin stretch suddenly grows
+    if(onArm&&A.jump>.7&&!A.onFace)ev.sleeve=true}
+  if(watchROI.some(r=>r&&r.bare))ev.sleeve=true;
+  let tap=false;
+  if(faceL&&ev.glasses){const fw=dist(faceL(234),faceL(454));for(const Rr of watchROI)if(Rr)for(const t of [4,8])for(const s of [127,356])if(dist(Rr.H(t),faceL(s))<fw*.12)tap=true}
+  templeT=tap?templeT+dtS:0;ev.temple=templeT>.15&&templeT<1.2;
+  raw.handOnFace=now<handOnFaceUntil;
+  // phone: needs two of the last three detector runs to agree
+  ev.phone=phoneRuns.slice(-3).reduce((a,b)=>a+b,0)>=2;
+  ev.under=hidden[0]||hidden[1];
+  if(X){
+    for(const r of watchROI)if(r){cctx.strokeStyle=r.glow?"#ff2b2b":(r.band||r.bare)?"#ffc53d":"#6be3a0";cctx.lineWidth=3;cctx.strokeRect(r.c.x-r.hw,r.c.y-r.hw,r.hw*2,r.hw*2)}
+    for(const p of phoneHits)if(now-p.t<900){cctx.strokeStyle=p.s>=(R?R.phoneThr:.5)?"#ff2b2b":"#ffc53d88";cctx.lineWidth=3;cctx.strokeRect(p.b.x,p.b.y,p.b.w,p.b.h)}
+  }
+}
+
+/* ================= BODY SIGNALS ================= */
+// ---- personal pose model ----
+// At setup it learns YOUR postures: looking at the screen/examiner, writing/reading your sheet, and (optional) your
+// actual watch-reading move. Each moment is compared with all of them, so writing and reading the question never
+// look like cheating, while your real cheat move is recognised even when it's subtle.
+function featVec(){return [raw.pitch,raw.yaw,diag.ny*100,raw.gaze*40,(raw.gazeH||0)*40]}
+const FLOOR=[2.5,2.5,1.2,2.2,2.2];
+function fitClass(rows,inflate=1){if(!rows||rows.length<8)return null;const k=rows[0].length,mu=new Array(k).fill(0),sd=new Array(k).fill(0);
+  for(const r of rows)for(let i=0;i<k;i++)mu[i]+=r[i]/rows.length;for(const r of rows)for(let i=0;i<k;i++)sd[i]+=(r[i]-mu[i])**2/rows.length;
+  for(let i=0;i<k;i++)sd[i]=Math.max(FLOOR[i],Math.sqrt(sd[i])*inflate);return {mu,sd,mu0:mu.slice()}}
+function ll(c,x){let s=0;for(let i=0;i<x.length;i++){const z=(x[i]-c.mu[i])/c.sd[i];s+=-.5*z*z-Math.log(c.sd[i])}return s}
+const MODEL={screen:null,paper:null,watch:null};
+function watchProb(x){const W=MODEL.watch,P=MODEL.paper;if(!W||!P)return null;
+  // outside everything you showed it (e.g. looking out of the window) is not "watch"
+  if(Math.max(...x.map((v,i)=>Math.abs((v-W.mu[i])/W.sd[i])))>3.5)return 0;
+  const ls=[ll(P,x),ll(W,x)];if(MODEL.screen)ls.push(ll(MODEL.screen,x));
+  const m=Math.max(...ls),e=ls.map(v=>Math.exp((v-m)/1.6)),sum=e.reduce((a,b)=>a+b,0);return e[1]/sum}
+const sig={head:0,yawW:0,eyes:0,side:0,wrist:0,move:0,under:0,cheat:0,headDev:0};let poseState="—",downD=0,faceLostT=0;
+function computeSig(dt=.03){
+  const s={};
+  if(raw.face){faceLostT=0;
+    downD=(raw.pitch-cal.p0)*cal.sgn;
+    // your writing posture (learned at calibration and while you actually write) sets the limit for head drops
+    if(raw.writing&&G&&!G.glance){const lim=cal.writeHiCal+10;if(downD>cal.writeHi)cal.writeHi=Math.min(lim,cal.writeHi+(downD-cal.writeHi)*.01);
+      if(diag.ny>cal.noseHi)cal.noseHi=Math.min(cal.noseHiCal+.05,cal.noseHi+(diag.ny-cal.noseHi)*.01)}
+    const lapThr=raw.writing?Math.max(cal.writeHi+14,cal.paperD+20):Math.max(cal.writeHi+6,cal.paperD+10);
+    const noseDrop=diag.ny-cal.noseHi,legs=downD>cal.paperD*.8?clamp((noseDrop-(raw.writing?.07:.035))/.06):0;
+    s.head=Math.max(clamp((downD-lapThr)/10),legs);
+    const yd=Math.abs(raw.yaw-cal.y0),downish=downD>cal.paperD*.4;
+    s.yawW=downish?clamp((yd-cal.yawThr)/12):clamp((yd-45)/15)*.4;
+    s.eyes=clamp((raw.gaze-cal.g0)/.45);s.side=clamp((raw.side-cal.side0)/.5);
+    poseState=downD< -5?"think":s.head>.05?"lap":raw.handOnFace&&downD<cal.paperD*.8?"rest":downD>cal.paperD*.4&&raw.writing?"writing":downD>cal.paperD*.55?"paper":"neutral";
+    // ---- is this a "reading the watch" moment? ----
+    let cheat=0,headDev=0;
+    if(poseState!=="think"&&poseState!=="rest"){const x=featVec(),P=MODEL.paper;
+      if(P){headDev=Math.max(...[0,1,2].map(i=>Math.abs((x[i]-P.mu[i])/P.sd[i])));
+        // keep learning your real writing posture while you write (bounded, so fake writing can't stretch it)
+        if(raw.writing&&G&&!G.glance)for(let i=0;i<x.length;i++)P.mu[i]=clamp(P.mu[i]+(x[i]-P.mu[i])*.003,P.mu0[i]-2*P.sd[i],P.mu0[i]+2*P.sd[i])}
+      const wp=watchProb(x);
+      if(wp!=null)cheat=raw.writing&&wp<.97?0:wp;
+      else{ // no personal watch model: only clear signs count (head past your writing posture, or eyes far below the paper with an arm out of sight)
+        const gDown=raw.gaze-(P?P.mu[3]/40:cal.g0+.2);
+        cheat=raw.writing?(s.head>.6?s.head:0):Math.max(s.head>.3?s.head:0,ev.under&&gDown>.3?clamp((gDown-.3)/.15):0)}}
+    s.cheat=cheat;s.headDev=headDev;
+    if(cheat>.6)poseState="watch";
+  }else{faceLostT+=dt;
+    // brief face loss (hand on face, quick turn) is ignored; only a long disappearance counts
+    if(faceLostT<1.5){for(const k of ["head","yawW","eyes","side","cheat","headDev"])s[k]=sig[k]}else{s.head=clamp((faceLostT-1.5)/3)*.6;s.yawW=0;s.eyes=0;s.side=0;s.cheat=0;s.headDev=0;poseState="hidden"}}
+  const lookDown=poseState==="think"||poseState==="rest"?0:clamp(Math.max(s.eyes,(downD-cal.paperD*.3)/10));
+  s.wrist=raw.handOnFace?0:clamp((raw.wrist-cal.wrist0)/1.2)*lookDown;s.move=clamp((raw.move-.25)/1.2);s.under=ev.under?1:0;
+  for(const k in s)sig[k]+=(s[k]-sig[k])*(k==="cheat"||k==="headDev"?.3:.15);
+}
+const POSE_TXT={think:"looking up (thinking): fine",rest:"head resting on your hand (thinking): fine",writing:"writing (pen seen): fine",paper:"looking at your paper: fine",neutral:"head up, looking ahead",watch:"looking at your watch",lap:"head sinking toward your lap/legs!",hidden:"face not visible!","—":"—"};
+
+/* ================= 3D LAB CLASSROOM ================= */
+const T=window.THREE;
+const wrapEl=$("stageWrap"),renderer=new T.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;
+wrapEl.prepend(renderer.domElement);
+const scene=new T.Scene();scene.background=new T.Color(0xdfe7e2);
+const camera=new T.PerspectiveCamera(74,1,.05,40);
+const YOU={x:1.9,y:1.17,z:3.55};const CAM_LOOK=new T.Vector3(.2,.95,-4);
+camera.position.set(YOU.x,1.2,YOU.z);camera.lookAt(CAM_LOOK);
+function resize(){const w=wrapEl.clientWidth,h=wrapEl.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe(wrapEl);
+function canvasTex(w,h,draw,rx=1,ry=1){const c=document.createElement("canvas");c.width=w;c.height=h;draw(c.getContext("2d"),w,h);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=4;return t}
+const M=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.8},o));
+const add=(geo,mat,x,y,z,parent=scene,shadow=true)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=shadow;m.receiveShadow=true;parent.add(m);return m};
+// lights
+scene.add(new T.HemisphereLight(0xffffff,0x8a8070,.55));
+const amb=new T.AmbientLight(0xffffff,.15);scene.add(amb);
+const key=new T.DirectionalLight(0xfff6e8,.55);key.position.set(-6,6,2);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.radius=4;
+Object.assign(key.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:20});scene.add(key);
+for(const [x,z] of [[-1.5,-2.5],[1.5,-2.5],[-1.5,1],[1.5,1],[0,3.5]]){const pl=new T.PointLight(0xfff8ee,.28,9,2);pl.position.set(x,2.9,z);scene.add(pl)}
+// room 7.4 x 9.2
+const RX=3.7,RZ0=-4.7,RZ1=4.5;
+const floorTex=canvasTex(256,256,(g,w,h)=>{g.fillStyle="#c9c3b6";g.fillRect(0,0,w,h);for(let i=0;i<4;i++)for(let j=0;j<4;j++){g.fillStyle=`hsl(40,10%,${70+Math.random()*8}%)`;g.fillRect(i*64+1,j*64+1,62,62);for(let k=0;k<30;k++){g.fillStyle=`rgba(90,80,60,${Math.random()*.15})`;g.fillRect(i*64+Math.random()*62,j*64+Math.random()*62,2,2)}}},7,9);
+const fl=add(new T.PlaneGeometry(RX*2,RZ1-RZ0),M(0xffffff,{map:floorTex,roughness:.6}),0,0,(RZ0+RZ1)/2);fl.rotation.x=-Math.PI/2;
+const ceil=add(new T.PlaneGeometry(RX*2,RZ1-RZ0),M(0xf2f2ee),0,3.0,(RZ0+RZ1)/2,scene,false);ceil.rotation.x=Math.PI/2;
+const wallM=M(0xd7e6dc),wallM2=M(0xcfe0d5);
+add(new T.BoxGeometry(RX*2,3,.1),wallM,0,1.5,RZ0,scene,false);add(new T.BoxGeometry(RX*2,3,.1),wallM,0,1.5,RZ1,scene,false);
+add(new T.BoxGeometry(.1,3,RZ1-RZ0),wallM2,-RX,1.5,(RZ0+RZ1)/2,scene,false);add(new T.BoxGeometry(.1,3,RZ1-RZ0),wallM2,RX,1.5,(RZ0+RZ1)/2,scene,false);
+// skirting
+for(const z of [RZ0+.06,RZ1-.06])add(new T.BoxGeometry(RX*2,.12,.02),M(0x5b6b63),0,.06,z,scene,false);
+// ceiling panels
+for(const x of [-1.8,0,1.8])for(const z of [-3,-.6,1.8,3.8])add(new T.BoxGeometry(1.2,.02,.6),M(0xffffff,{emissive:0xffffff,emissiveIntensity:.9}),x,2.99,z,scene,false);
+// windows on left wall
+for(const z of [-2.8,-.4,2])add(new T.BoxGeometry(.04,1.3,1.6),M(0xdff0ff,{emissive:0xcfe6ff,emissiveIntensity:.6}),-RX+.06,1.75,z,scene,false);
+// whiteboard + text
+{const wb=canvasTex(1024,400,(g,w,h)=>{g.fillStyle="#f8f9f7";g.fillRect(0,0,w,h);g.fillStyle="#1f4fa8";g.font="bold 60px Inter, sans-serif";g.fillText("BIOCHEMISTRY · EXAM",40,90);
+  g.font="38px Inter, sans-serif";g.fillStyle="#2a2a2a";g.fillText("No talking · Phones & watches away",40,170);g.fillText("Eyes on your own paper",40,225);g.fillStyle="#b02020";g.fillText("Time: 5 min",40,290)});
+ add(new T.BoxGeometry(4,1.3,.04),M(0x999999,{metalness:.4}),-.3,1.7,RZ0+.08,scene,false);add(new T.PlaneGeometry(3.9,1.2),M(0xffffff,{map:wb,roughness:.3}),-.3,1.7,RZ0+.105,scene,false)}
+// posters & clock
+{const poster=canvasTex(256,360,(g,w,h)=>{g.fillStyle="#fffdf5";g.fillRect(0,0,w,h);g.strokeStyle="#c0392b";g.lineWidth=6;g.beginPath();for(let i=0;i<8;i++){const a=i/8*Math.PI*2;g.lineTo(128+Math.cos(a)*70,170+Math.sin(a)*70)}g.closePath();g.stroke();
+  g.fillStyle="#2c3e50";g.font="bold 26px Inter";g.fillText("METABOLISM",40,50);for(let i=0;i<8;i++){const a=i/8*Math.PI*2;g.beginPath();g.arc(128+Math.cos(a)*70,170+Math.sin(a)*70,9,0,7);g.fill()}g.font="18px Inter";g.fillText("Krebs cycle",70,300)});
+ const p1=add(new T.PlaneGeometry(.7,1),M(0xffffff,{map:poster}),RX-.06,1.7,-2.2,scene,false);p1.rotation.y=-Math.PI/2;
+ const p2=add(new T.PlaneGeometry(.7,1),M(0xffffff,{map:poster}),2.3,1.75,RZ0+.07,scene,false)}
+// wall clock on the front wall: real time, moving hands; the tick you hear comes from here
+const CLOCK={x:-2.6,y:2.45,z:RZ0+.08};const clockHands={};
+{const ct=canvasTex(256,256,(g)=>{g.fillStyle="#fbfbf8";g.beginPath();g.arc(128,128,124,0,7);g.fill();
+   g.fillStyle="#222";for(let i=0;i<60;i++){g.save();g.translate(128,128);g.rotate(i/60*Math.PI*2);const big=i%5===0;g.fillRect(big?-3:-1.2,-117,big?6:2.4,big?16:8);g.restore()}
+   g.font="bold 26px Inter, Arial, sans-serif";g.textAlign="center";g.textBaseline="middle";for(let h=1;h<=12;h++){const a=h/12*Math.PI*2;g.fillText(h,128+Math.sin(a)*84,128-Math.cos(a)*84)}});
+ add(new T.CylinderGeometry(.24,.24,.05,48),M(0x2a2a2a,{roughness:.5}),CLOCK.x,CLOCK.y,RZ0+.06,scene,false).rotation.x=Math.PI/2;
+ add(new T.CircleGeometry(.215,48),M(0xffffff,{map:ct,roughness:.5}),CLOCK.x,CLOCK.y,RZ0+.087,scene,false);
+ const hand=(len,w,col,dz)=>{const pv=new T.Group();pv.position.set(CLOCK.x,CLOCK.y,RZ0+dz);scene.add(pv);add(new T.BoxGeometry(w,len,.004),M(col),0,len/2-.025,0,pv,false);return pv};
+ clockHands.h=hand(.12,.015,0x111111,.091);clockHands.m=hand(.175,.009,0x111111,.094);clockHands.s=hand(.19,.0035,0xc0392b,.097);
+ add(new T.CylinderGeometry(.009,.009,.012,12),M(0xc0392b),CLOCK.x,CLOCK.y,RZ0+.1,scene,false).rotation.x=Math.PI/2}
+let lastClockSec=-1;
+function updateClock(){const d=new Date(),sec=d.getSeconds(),m=d.getMinutes()+sec/60,h=(d.getHours()%12)+m/60;
+  clockHands.s.rotation.z=-sec/60*Math.PI*2;clockHands.m.rotation.z=-m/60*Math.PI*2;clockHands.h.rotation.z=-h/12*Math.PI*2;
+  if(sec!==lastClockSec){if(lastClockSec>=0&&(running||DR))clockTick();lastClockSec=sec}}
+// door at back-left
+add(new T.BoxGeometry(.95,2.1,.05),M(0x8b6a45),-2.6,1.05,RZ1-.06,scene,false);
+// teacher desk at front-left
+const TD={x:-1.6,z:-3.75};chairAt(TD.x,-4.4,Math.PI);
+{const g=new T.Group();g.position.set(TD.x,0,TD.z);scene.add(g);add(new T.BoxGeometry(1.4,.05,.7),M(0x8a6748),0,.76,0,g);add(new T.BoxGeometry(1.36,.7,.04),M(0x7a5a3e),0,.4,.32,g);
+ for(const sx of [-1,1])add(new T.BoxGeometry(.04,.74,.66),M(0x7a5a3e),sx*.66,.37,0,g);
+ add(new T.BoxGeometry(.32,.06,.24),M(0xf4f1e8),-.3,.81,-.05,g);add(new T.BoxGeometry(.36,.02,.25),M(0x333333),.3,.79,-.05,g);
+ const lid=add(new T.BoxGeometry(.36,.24,.015),M(0x2a2a2a),.3,.9,-.17,g);lid.rotation.x=-.3}
+function chairAt(x,z,ry){const g=new T.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);add(new T.BoxGeometry(.44,.05,.42),M(0x333a44),0,.47,0,g);add(new T.BoxGeometry(.44,.42,.04),M(0x333a44),0,.72,-.2,g);for(const [a,b] of [[-.19,-.18],[.19,-.18],[-.19,.18],[.19,.18]])add(new T.CylinderGeometry(.015,.015,.46,6),M(0x777777,{metalness:.5}),a,.23,b,g)}
+// lab benches: 3 rows x 4 chairs, tiled tops, cabinet base
+const tileTex=canvasTex(256,128,(g,w,h)=>{g.fillStyle="#9aa0a0";g.fillRect(0,0,w,h);for(let i=0;i<8;i++)for(let j=0;j<4;j++){g.fillStyle=`hsl(180,5%,${90+Math.random()*5}%)`;g.fillRect(i*32+1.5,j*32+1.5,29,29)}},1,1);
+const BENCH_X=.65,BENCH_L=3.4,ROWS=[-1.55,.75,3.0],CHAIR_DX=[-1.275,-.425,.425,1.275];
+const cabM=M(0x56707c),cabM2=M(0x4b6470);
+function bench(cz){const g=new T.Group();g.position.set(BENCH_X,0,cz);scene.add(g);
+  add(new T.BoxGeometry(BENCH_L,.84,.66),cabM,0,.42,0,g);
+  for(let i=0;i<4;i++){add(new T.BoxGeometry(.78,.36,.01),cabM2,-1.275+i*.85,.62,.335,g);add(new T.BoxGeometry(.12,.02,.02),M(0xcccccc,{metalness:.6}),-1.275+i*.85,.7,.345,g)}
+  const tt=tileTex.clone();tt.needsUpdate=true;tt.repeat.set(BENCH_L/.5,1.4);
+  add(new T.BoxGeometry(BENCH_L+.08,.04,.78),M(0xffffff,{map:tt,roughness:.35}),0,.86,0,g);
+  for(const dx of CHAIR_DX)chair(BENCH_X+dx,cz+.62);return g}
+function chair(x,z){const g=new T.Group();g.position.set(x,0,z);scene.add(g);
+  add(new T.CylinderGeometry(.2,.2,.05,20),M(0x2d3a4a),0,.6,0,g);add(new T.CylinderGeometry(.025,.025,.58,8),M(0x888888,{metalness:.6}),0,.3,0,g);
+  add(new T.CylinderGeometry(.22,.24,.03,5),M(0x333333),0,.03,0,g);add(new T.BoxGeometry(.36,.3,.04),M(0x2d3a4a),0,.85,.2,g);return g}
+ROWS.forEach(bench);
+// side desks along the left wall and right front
+function sideDesk(x,z){const g=new T.Group();g.position.set(x,0,z);scene.add(g);add(new T.BoxGeometry(.9,.04,.55),M(0xffffff,{map:tileTex,roughness:.4}),0,.8,0,g);add(new T.BoxGeometry(.86,.78,.5),cabM,0,.39,0,g);chair(x,z+.55)}
+const SIDE=[[-3.0,-1.55],[-3.0,.75],[-3.0,3.0],[3.15,-2.4]];SIDE.forEach(([x,z])=>sideDesk(x,z));
+// sink counter right wall near front
+add(new T.BoxGeometry(.6,.9,1.4),cabM,RX-.35,.45,-.4);add(new T.BoxGeometry(.64,.04,1.44),M(0xeeeeee),RX-.35,.92,-.4);
+add(new T.BoxGeometry(.4,.06,.5),M(0xb8c2c8,{metalness:.7,roughness:.2}),RX-.35,.93,-.4);
+
+/* ---------- people ---------- */
+const SKIN=[0xe0b896,0xc68e65,0x8d5a3b,0xf1cfb0,0xa66d45],CLOTH=[0x2f4b7c,0x7c2f3b,0x3d6b45,0x555555,0x6b4f8a,0xb07b2f,0x24606b,0xdddddd],HAIR=[0x1b1410,0x3b2a1a,0x6b4a2a,0x111111,0x8a6a3a];
+const cap=(r,len)=>new T.CapsuleGeometry(r,Math.max(.001,len),6,12);
+function limb(parent,x,y,z,len,r,mat){const p=new T.Group();p.position.set(x,y,z);parent.add(p);add(cap(r,len-2*r),mat,0,-len/2,0,p);return p}
+const students=[];
+function student(x,z){const g=new T.Group();g.position.set(x,0,z-.12);g.rotation.y=Math.PI;scene.add(g);
+  const cl=M(pick(CLOTH)),sk=M(pick(SKIN)),hr=M(pick(HAIR));
+  const torso=add(cap(.15,.3),cl,0,.97,.03,g);torso.rotation.x=.2;
+  const head=new T.Group();head.position.set(0,1.32,.08);g.add(head);add(new T.SphereGeometry(.1,20,16),sk,0,0,0,head);
+  const hair=add(new T.SphereGeometry(.106,20,16,0,Math.PI*2,0,Math.PI*(Math.random()<.5?.55:.75)),hr,0,.01,-.01,head);
+  if(Math.random()<.4)add(new T.SphereGeometry(.05,12,10),hr,0,0,-.11,head);
+  const armL=limb(g,-.17,1.12,0,.5,.05,cl),armR=limb(g,.17,1.12,0,.5,.05,cl);armL.rotation.x=armR.rotation.x=-1.1;
+  limb(g,-.09,.62,.05,.45,.065,M(0x2b2b33)).rotation.x=-1.5;limb(g,.09,.62,.05,.45,.065,M(0x2b2b33)).rotation.x=-1.5;
+  add(new T.BoxGeometry(.21,.003,.3),M(0xf7f5ef),0,.885,.42,g);
+  add(new T.CylinderGeometry(.005,.005,.13,6),M(0x1d3fa0),0,-.5,.03,armR,false).rotation.x=.6;
+  students.push({g,head,armR,ph:Math.random()*10,lu:-rnd(0,20),hx:.45})}
+// occupied: front & middle benches chairs 1,3 ; back bench chair 2 (you are chair 4)
+student(BENCH_X+CHAIR_DX[0],ROWS[0]+.62);student(BENCH_X+CHAIR_DX[2],ROWS[0]+.62);
+student(BENCH_X+CHAIR_DX[0],ROWS[1]+.62);student(BENCH_X+CHAIR_DX[2],ROWS[1]+.62);
+student(BENCH_X+CHAIR_DX[1],ROWS[2]+.62);
+SIDE.forEach(([x,z])=>student(x,z+.55));
+// your own paper & pen
+add(new T.BoxGeometry(.24,.003,.33),M(0xfbfaf5),BENCH_X+CHAIR_DX[3]-.05,.885,ROWS[2]+.05);
+add(new T.CylinderGeometry(.005,.005,.14,8),M(0x1d3fa0),BENCH_X+CHAIR_DX[3]+.13,.892,ROWS[2]+.05).rotation.z=Math.PI/2;
+
+// examiner (woman, white lab coat)
+function examinerModel(){
+  const g=new T.Group();scene.add(g);
+  const coat=M(0xf6f6f4,{roughness:.9}),trou=M(0x2a2c34),skin=M(0xe0b393,{roughness:.65}),hair=M(0x2b1a10,{roughness:.6}),shoe=M(0x111111);
+  const legL=limb(g,-.09,.92,0,.9,.062,trou),legR=limb(g,.09,.92,0,.9,.062,trou);
+  for(const L of [legL,legR])add(new T.BoxGeometry(.09,.06,.22),shoe,0,-.89,.05,L);
+  add(new T.CylinderGeometry(.19,.27,.88,20),coat,0,1.04,0,g);
+  add(cap(.16,.22),M(0x8fb3d9),0,1.36,0,g);
+  add(new T.CylinderGeometry(.2,.19,.32,20,1,true),coat,0,1.36,-.005,g);
+  add(new T.BoxGeometry(.012,.2,.01),M(0x1d4fa0),.06,1.3,.19,g);add(new T.BoxGeometry(.07,.09,.005),M(0xffffff),.06,1.17,.2,g);
+  const armL=limb(g,-.23,1.5,0,.62,.055,coat),armR=limb(g,.23,1.5,0,.62,.055,coat);
+  for(const A of [armL,armR])add(new T.SphereGeometry(.045,10,8),skin,0,-.62,0,A);
+  const clip=add(new T.BoxGeometry(.24,.32,.015),M(0x6b4a2a),0,-.58,.08,armL);clip.rotation.x=-1.2;add(new T.BoxGeometry(.21,.28,.003),M(0xffffff),0,.004,-.01,clip);
+  add(new T.CylinderGeometry(.04,.045,.09,12),skin,0,1.61,0,g);
+  // head is drawn a little larger than life so you can read it from the back of the room
+  const head=new T.Group();head.position.set(0,1.75,0);head.scale.setScalar(1.32);g.add(head);
+  const hd=add(new T.SphereGeometry(.105,32,24),skin,0,0,0,head);hd.scale.set(.9,1.1,1);
+  // hair: top cap, the whole back of the head, and a bun, so her back reads as dark and her face as light
+  const top=add(new T.SphereGeometry(.112,32,24,0,Math.PI*2,0,Math.PI*.36),hair,0,.014,-.004,head);top.scale.set(.94,1.1,1.02);
+  const back=add(new T.SphereGeometry(.111,32,24,Math.PI,Math.PI,0,Math.PI*.8),hair,0,0,-.004,head);back.scale.set(.95,1.12,1.06);
+  add(new T.SphereGeometry(.062,16,12),hair,0,.035,-.13,head);
+  for(const sx of [-1,1])add(new T.SphereGeometry(.022,10,8),skin,sx*.096,-.005,0,head);
+  const eyeG=[],iris=[],brows=[];
+  for(const sx of [-1,1]){
+    const eg=new T.Group();eg.position.set(sx*.036,.014,.08);head.add(eg);eyeG.push(eg);
+    add(new T.SphereGeometry(.023,20,16),M(0xfbfbf7,{roughness:.3}),0,0,0,eg,false);
+    const pv=new T.Group();eg.add(pv);iris.push(pv);
+    add(new T.SphereGeometry(.0145,16,12),M(0x4a2c16,{roughness:.4}),0,0,.0128,pv,false);
+    add(new T.SphereGeometry(.0078,12,10),M(0x050505,{roughness:.2}),0,0,.0215,pv,false);
+    add(new T.SphereGeometry(.0022,8,6),M(0xffffff,{emissive:0xffffff,emissiveIntensity:1}),.0045,.0045,.0236,pv,false);
+    const br=add(new T.BoxGeometry(.046,.011,.012),hair,sx*.038,.044,.094,head,false);br.rotation.z=-sx*.12;brows.push(br)}
+  const nose=add(new T.BoxGeometry(.02,.036,.03),skin,0,-.012,.1,head,false);nose.rotation.x=-.2;
+  add(new T.BoxGeometry(.038,.01,.012),M(0xb05a55),0,-.05,.093,head,false);
+  return {g,legL,legR,armL,armR,head,eyeG,iris,brows}}
+const EXM=examinerModel();
+
+/* ---------- examiner AI ---------- */
+const N={H:{x:.3,z:-3.3},D:{x:TD.x,z:-4.38},FL:{x:-2.0,z:-2.65},FR:{x:3.0,z:-2.65},
+  L1:{x:-2.0,z:-.4},L2:{x:-2.0,z:1.9},BL:{x:-2.0,z:4.05},BC:{x:.4,z:4.05},BU:{x:1.9,z:4.1},BR:{x:3.0,z:4.05},
+  R1:{x:3.0,z:-.4},R2:{x:3.0,z:1.9},RU:{x:3.0,z:3.3},HU:{x:2.8,z:2.0}};
+for(const k in N)N[k].k=k;
+const ZONE={HU:"right",H:"front",D:"front",FL:"front",FR:"front",L1:"left",L2:"left",BL:"left",BC:"behind",BU:"behind",BR:"behind",R1:"right",R2:"right",RU:"right"};
+const EDGES=[["H","FL"],["H","FR"],["H","D"],["FL","L1"],["L1","L2"],["L2","BL"],["BL","BC"],["BC","BU"],["BU","BR"],["BR","RU"],["RU","R2"],["R2","R1"],["R1","FR"],["R2","HU"],["HU","RU"]];
+const ADJ={};for(const k in N)ADJ[k]=[];for(const [a,b] of EDGES){ADJ[a].push(b);ADJ[b].push(a)}
+function route(a,b){const prev={[a]:null},q=[a];while(q.length){const n=q.shift();if(n===b)break;for(const m of [...ADJ[n]].sort(()=>Math.random()-.5))if(!(m in prev)){prev[m]=n;q.push(m)}}const p=[];let c=b;while(c&&c!==a){p.unshift(c);c=prev[c]}return p}
+const EX={x:N.H.x,z:N.H.z,yaw:0,hy:0,hp:.1,ey:0,ep:0,foot:0,headGoal:0,sac:0,sacT:0,at:"H",queue:[],cur:null,glanceT:0,glanceKind:"head",phase:0,stepAcc:0,lean:0,moving:false,lastFocus:0,hurry:false,force:null};
+const youYaw=()=>Math.atan2(YOU.x-EX.x,YOU.z-EX.z);
+function plan(kind){const Q=[];const go=n=>route(EX.at,n).forEach(k=>Q.push({t:"go",n:k}));
+  if(kind==="stand"){go("H");Q.push({t:"stand",dur:rnd(10,24),look:"room",face:0})}
+  else if(kind==="desk"){go("D");Q.push({t:"stand",dur:rnd(9,18),look:"down",face:0,sit:true})}
+  else if(kind==="pace"){go(pick(["FL","FR"]));Q.push({t:"stand",dur:rnd(2,4),look:"room",face:0});Q.push({t:"go",n:"H"})}
+  else if(kind==="patrol"){const loop=Math.random()<.5?["FR","R1","R2","RU","BR","BU","BC","BL","L2","L1","FL","H"]:["FL","L1","L2","BL","BC","BU","BR","RU","R2","R1","FR","H"];
+    let first=true;for(const k of loop){if(first){go(k);first=false}else Q.push({t:"go",n:k});if(Math.random()<.35)Q.push({t:"stand",dur:rnd(1.5,3.5),look:"room",face:null})}}
+  else if(kind==="check"){go("RU");Q.push({t:"stand",dur:rnd(3,5.5),look:"you",face:null,cmd:true});Q.push({t:"go",n:"R2"});Q.push({t:"go",n:"R1"});Q.push({t:"go",n:"FR"});Q.push({t:"go",n:"H"})}
+  else if(kind==="approach"){const tgt=pick(["R1","R2","FR","L1"].filter(k=>k!==EX.at));go(tgt);Q.push({t:"stand",dur:rnd(2,3.5),look:"you",face:null});Q.push({t:"stand",dur:rnd(2,4),look:"room",face:null});route(tgt,"H").forEach(k=>Q.push({t:"go",n:k}));Q.push({t:"stand",dur:rnd(8,16),look:"room",face:0})}
+  else if(kind==="behind"){go("BU");Q.push({t:"stand",dur:rnd(4,8),look:"you",face:null,cmd:true});Q.push({t:"go",n:"BR"});Q.push({t:"go",n:"RU"});Q.push({t:"go",n:"R2"});Q.push({t:"go",n:"R1"});Q.push({t:"go",n:"FR"});Q.push({t:"go",n:"H"})}
+  EX.queue=Q;EX.cur=null}
+function chooseBehaviour(active){const w=(R||RANKS[1]).w;let r=Math.random()*Object.values(w).reduce((a,b)=>a+b,0);
+  for(const k in w){r-=w[k];if(r<=0){if(!active&&(k==="check"||k==="behind"))return plan("stand");return plan(k)}}plan("stand")}
+function focusYou(){plan(Math.random()<(R&&R.mult>=3?.5:.3)?"behind":"check");EX.lastFocus=performance.now()}
+const VIS={face:0,hands:0,lap:0,dist:9,behind:false,raw:0,eyesOn:false,gaze:0,eyeAcu:0,headAcu:1};
+// ---- where she looks: real people fixate one thing at a time (a student, the clock, her clipboard, you),
+//      the eyes jump there first and the head follows most of the way (small shifts are eyes only) ----
+let STU_POS=null;
+const FIX={yaw:0,pitch:.1,until:0,kind:"room",eyesOnly:false};
+function setFix(px,py,pz,dur,kind,eyesOnly=false){const dx=px-EX.x,dz=pz-EX.z,d=Math.hypot(dx,dz)||1;
+  FIX.yaw=Math.atan2(dx,dz);FIX.pitch=Math.atan2(1.72-py,d);FIX.until=performance.now()+dur*1000;FIX.kind=kind;FIX.eyesOnly=eyesOnly;
+  const dh=wrap(FIX.yaw-(EX.yaw+EX.hy));if(!eyesOnly&&Math.abs(dh)>.2)EX.headGoal=FIX.yaw-Math.sign(dh)*Math.min(.12,Math.abs(dh)*.15)}
+function youFix(dur,eyesOnly){setFix(YOU.x,YOU.y,YOU.z,dur,"you",eyesOnly&&Math.abs(wrap(youYaw()-(EX.yaw+EX.hy)))<.55)}
+function nextFix(c,active){const att=G?G.sus:0,pYou=active?clamp((R?R.glance:.05)*1.8*(1+2.2*att),0,.65):0;
+  if(Math.random()<pYou)return youFix(rnd(.6,1.6)*(1+att*.6),Math.random()<.55);
+  if(c&&c.t==="go"&&Math.random()<.65){const n=N[c.n];return setFix(n.x+Math.sin(EX.yaw)*2,1.0,n.z+Math.cos(EX.yaw)*2,rnd(.6,1.4),"path")}
+  if(c&&c.look==="down"&&Math.random()<.8)return setFix(EX.x+Math.sin(EX.yaw)*.45,.78,EX.z+Math.cos(EX.yaw)*.45,rnd(2,6),"papers");
+  if(Math.random()<.05)return setFix(CLOCK.x,CLOCK.y,CLOCK.z,rnd(.6,1.1),"clock");
+  if(Math.random()<.1)return setFix(EX.x+Math.sin(EX.yaw)*.4,.95,EX.z+Math.cos(EX.yaw)*.4,rnd(1,2.5),"clipboard");
+  if(!STU_POS){scene.updateMatrixWorld(true);STU_POS=students.map(s=>s.head.getWorldPosition(new T.Vector3()))}
+  const cand=STU_POS.filter(p=>Math.abs(wrap(Math.atan2(p.x-EX.x,p.z-EX.z)-EX.yaw))<1.5);
+  const p=cand.length?pick(cand):pick(STU_POS);setFix(p.x,p.y,p.z,rnd(.7,2.3),"student")}
+function updateExaminer(dt,active){const now=performance.now();
+  if(!EX.cur){if(!EX.queue.length)chooseBehaviour(active);EX.cur=EX.queue.shift();if(EX.cur){EX.cur.t0=0;FIX.until=0;
+    if(EX.cur.sit)chairScrape(TD.x,-4.4);
+    if(EX.cur.t==="stand"&&EX.cur.cmd&&active&&Math.random()<R.cmd){G.cmd=3.2;speak("cmd",{urgent:true});$("cmd").textContent="HANDS FLAT ON THE DESK";$("cmd").style.display="block"}}}
+  const c=EX.cur;EX.moving=false;
+  if(c&&c.t==="go"){const n=N[c.n],dx=n.x-EX.x,dz=n.z-EX.z,d=Math.hypot(dx,dz),sp=(R?R.speed:.8)*(EX.hurry?1.7:1);
+    if(d<.04){EX.at=c.n;EX.cur=null}else{const st=Math.min(d,sp*dt);EX.x+=dx/d*st;EX.z+=dz/d*st;EX.moving=true;EX.yaw+=wrap(Math.atan2(dx,dz)-EX.yaw)*Math.min(1,dt*5)}}
+  else if(c&&c.t==="stand"){c.t0+=dt;if(c.face!=null)EX.yaw+=wrap(c.face-EX.yaw)*Math.min(1,dt*2);
+    if(c.t0>c.dur){if(c.sit)chairScrape(TD.x,-4.4);EX.cur=null;EX.hurry=false}}
+  const seated=!!(c&&c.sit&&c.t==="stand");
+  const drill=!!(c&&c.look==="drill"&&EX.force);
+  if(drill){const F=EX.force;EX.yaw+=wrap((F.body!=null?F.body:EX.yaw)-EX.yaw)*Math.min(1,dt*2.5);EX.headGoal=F.head;
+    if(F.eye==="you"){FIX.yaw=youYaw();FIX.kind="you"}else{FIX.yaw=F.head+(F.eye||0);FIX.kind="drill"}
+    FIX.pitch=F.pitch!=null?F.pitch+.25:(F.eye==="you"?Math.atan2(1.72-YOU.y,Math.hypot(YOU.x-EX.x,YOU.z-EX.z)):.12);FIX.until=now+1e6}
+  else{
+    if(c&&c.look==="you"){if(FIX.kind!=="you"||now>FIX.until)youFix(5,false)}
+    else if(now>FIX.until)nextFix(c,active&&G&&G.phase!=="caught");
+    if(FIX.kind==="you")FIX.yaw=youYaw()}
+  // attention-driven behaviour: odd behaviour makes her come over and watch you (it never strikes by itself)
+  if(active&&G.phase!=="caught"){const busy=G.stage==="handout"||G.collecting,look=c&&c.look==="you";
+    if(!busy&&G.sus>.6&&now-EX.lastFocus>25000&&!look)focusYou();
+    else if(!busy&&G.sus>.32&&ZONE[EX.at]==="front"&&!look&&now-(EX.lastApproach||0)>20000){EX.lastApproach=now;plan("approach")}}
+  // head follows the gaze target with a lag (it stays roughly forward while walking); eyes saccade fast and counter-rotate
+  let hg=EX.headGoal!=null?EX.headGoal:EX.yaw;if(EX.moving&&!drill&&FIX.kind!=="you")hg=EX.yaw+clamp(wrap(hg-EX.yaw),-.6,.6);
+  const rel=clamp(wrap(hg-EX.yaw),-1.6,1.6);EX.hy+=(rel-EX.hy)*Math.min(1,dt*(drill&&EX.force.speed?EX.force.speed:3.2));
+  if(!EX.moving&&!drill&&!seated&&Math.abs(EX.hy)>1.0){const t=EX.hy*dt*.8;EX.yaw+=t;EX.hy-=t}
+  EX.ey+=(clamp(wrap(FIX.yaw-(EX.yaw+EX.hy)),-.6,.6)-EX.ey)*Math.min(1,dt*22);
+  const hpGoal=FIX.kind==="papers"?.72:FIX.kind==="clipboard"?.55:clamp(FIX.pitch*.7,-.3,.5);EX.hp+=(hpGoal-EX.hp)*Math.min(1,dt*3);
+  EX.ep+=(clamp(FIX.pitch-EX.hp,-.4,.5)-EX.ep)*Math.min(1,dt*20);
+  const leanDes=c&&c.look==="you"?clamp(G?G.sus:0)*.2+.05:0;EX.lean+=(leanDes-EX.lean)*Math.min(1,dt*2);
+  // ---- body ----
+  EXM.g.position.set(EX.x,0,EX.z);EXM.g.rotation.y=EX.yaw;EXM.head.rotation.set(EX.hp+EX.lean,EX.hy,0,"YXZ");
+  EXM.iris.forEach(p=>p.rotation.set(EX.ep,EX.ey,0,"YXZ"));
+  const sp=(R?R.speed:.8)*(EX.hurry?1.7:1);
+  if(EX.moving){EX.phase+=dt*sp*6.2;EX.stepAcc+=dt;if(EX.stepAcc>Math.PI/(sp*6.2)){EX.stepAcc=rnd(-.03,.03);EX.foot^=1;stepSound()}}
+  else EX.phase*=.85;
+  const sw=Math.sin(EX.phase)*.42*(EX.moving?1:0);
+  if(seated){EXM.legL.rotation.x=EXM.legR.rotation.x=-1.45;EXM.g.position.y=-.4}
+  else{EXM.legL.rotation.x=sw;EXM.legR.rotation.x=-sw;EXM.g.position.y=EX.moving?Math.abs(Math.cos(EX.phase))*.02:Math.sin(now*.002)*.003}
+  EXM.g.rotation.z=EX.moving||seated?0:Math.sin(now*.0006)*.012; // weight shifting from foot to foot
+  EXM.armR.rotation.x=c&&c.give?-1.25:seated?-.9:sw*.6;EXM.armL.rotation.x=FIX.kind==="clipboard"||seated?-1.0:EX.moving?-.4-sw*.3:-.4;
+  EX.blinkT=(EX.blinkT??3)-dt;if(EX.blinkT<0){EX.blinkT=rnd(2,6);EX.blinkUntil=now+120}
+  const nar=clamp(G?G.sus:0),blink=now<(EX.blinkUntil||0)?.08:1;
+  EXM.eyeG.forEach(e=>e.scale.y=(1-nar*.4)*blink);EXM.brows.forEach(b=>b.position.y=.044-nar*.008);
+  // ---- what she can see of you ----
+  const gaze=EX.yaw+EX.hy+EX.ey,gp=EX.hp+EX.ep,dd=Math.hypot(YOU.x-EX.x,YOU.z-EX.z),ang=Math.abs(wrap(gaze-youYaw())),fovH=(R?R.fov:50)*Math.PI/180,fovC=fovH*.5;
+  let v=ang<fovC?1-.5*(ang/fovC)**2:ang<fovH?.5*(1-(ang-fovC)/(fovH-fovC)):0;
+  if(R&&R.peri&&ang<1.75)v=Math.max(v,R.peri*(1-ang/1.75));
+  const reading=gp>.8;if(reading)v*=.1;
+  VIS.raw=v;VIS.dist=dd;VIS.behind=EX.z>YOU.z-.1;VIS.gaze=gaze;VIS.reading=reading;
+  VIS.eyesOn=ang<.16&&!reading&&Math.abs(gp-Math.atan2(1.72-YOU.y,dd))<.3;
+  VIS.eyeAcu=clamp((4.6-dd)/2.6);          // she can only make out where YOUR eyes point when she's within ~4.5 m
+  VIS.headAcu=clamp((11-dd)/7,.35,1);      // head posture is readable across the whole room
+  const beside=EX.x>YOU.x+.5&&Math.abs(EX.z-YOU.z)<1.6;
+  VIS.face=v*(VIS.behind?.08:1)*clamp(3.5/dd,.45,1.6);
+  VIS.hands=v*clamp(4/dd,.5,2)*(VIS.behind||beside?1.3:1);
+  VIS.lap=v*((VIS.behind||beside)?clamp(3/dd,.4,1.8):dd<1.4?.6:(R?R.underFront:0));
+  cone.visible=aidMode()==="full"&&!(DR&&DR.dark);cone.position.set(EX.x,.02,EX.z);cone.rotation.y=gaze;cone.scale.setScalar(reading?.25:1);
+}
+// sight cone (training aid)
+const cone=new T.Group();scene.add(cone);
+function fan(r,half,col,op){const geo=new T.CircleGeometry(r,32,-Math.PI/2-half,half*2);const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;return m}
+function buildCone(){cone.clear();const fovH=(R?R.fov:50)*Math.PI/180;cone.add(fan(6.5,fovH,0xffb020,.10));const c2=fan(6.5,fovH*.5,0xff3030,.16);c2.position.y=.003;cone.add(c2);const c3=fan(6.5,.16,0xff0000,.35);c3.position.y=.006;cone.add(c3)}
+buildCone();
+function stepSound(){const s=EX.foot?1:-1;footstep(EX.x+Math.cos(EX.yaw)*.09*s,EX.z-Math.sin(EX.yaw)*.09*s,EX.foot)}
+// small sounds she makes while still (page turns, clipboard), and the class around you writing now and then
+let idleSndT=6,roomSndT=6;
+function ambientSounds(dt){if(!AC)return;
+  if(EX.cur&&EX.cur.t==="stand"){idleSndT-=dt;if(idleSndT<0){idleSndT=rnd(7,18);(EX.cur.sit||Math.random()<.55?paperFlip:clipTap)(EX.x,EX.z+(EX.cur.sit?.4:0))}}
+  roomSndT-=dt;if(roomSndT<0&&(running||DR)){roomSndT=rnd(8,20);const st=pick(students);const wp=new T.Vector3();st.g.getWorldPosition(wp);penWrite(wp.x,wp.z-.35)}
+  if(ambGain){const tgt=(running||DR)?.05*(+$("ambVol").value/100):0;ambGain.gain.value+=(tgt-ambGain.gain.value)*Math.min(1,dt*2)}}
+function animateStudents(t,dt=.016){for(const s of students){s.lu-=dt;if(s.wait===undefined)s.wait=rnd(10,35);if(s.lu<-s.wait){s.lu=rnd(.8,2.6);s.wait=rnd(10,35)}
+  const up=s.lu>0,tx=up?-.05:.45+Math.sin(t*.0011+s.ph)*.05;s.hx+=(tx-s.hx)*Math.min(1,dt*4);s.head.rotation.x=s.hx;
+  s.head.rotation.y=Math.sin(t*.0004+s.ph)*.08+(up?Math.sin(s.ph)*.3:0);s.armR.rotation.z=up?0:Math.sin(t*.011+s.ph)*.04}}
+// zoom (focus your eyes on her)
+let zoom=0,zoomHeld=false;
+addEventListener("keydown",e=>{if(e.code==="KeyZ")zoomHeld=true});addEventListener("keyup",e=>{if(e.code==="KeyZ")zoomHeld=false});
+renderer.domElement.addEventListener("contextmenu",e=>e.preventDefault());
+renderer.domElement.addEventListener("mousedown",e=>{if(e.button===2)zoomHeld=true});addEventListener("mouseup",e=>{if(e.button===2)zoomHeld=false});
+const tmpV=new T.Vector3();
+let turnToHer=0;
+function updateCamera(dt){zoom+=((zoomHeld?1:0)-zoom)*Math.min(1,dt*6);
+  // when she hands you a sheet or takes one, you naturally turn toward her
+  const handing=!!(G&&running&&((EX.cur&&EX.cur.give==="you")||(EX.cur&&EX.cur.give==="swap")||anims.length));
+  turnToHer+=((handing?1:0)-turnToHer)*Math.min(1,dt*3);
+  const w=Math.max(zoom*.85,turnToHer*.75);
+  tmpV.set(EX.x,turnToHer>zoom?1.62:1.6,EX.z).lerp(CAM_LOOK,1-w);camera.fov=74-zoom*44;camera.updateProjectionMatrix();
+  camera.position.set(YOU.x+Math.sin(performance.now()*.0007)*.004,1.2,YOU.z);camera.lookAt(w>.01?tmpV:CAM_LOOK)}
+
+/* ================= SCANNER UI ================= */
+$("scan").innerHTML=DEV.map(([k,l])=>`<div class="dev" id="d_${k}"><i></i><span>${l}</span><em id="e_${k}"></em></div>`).join("");
+
+/* ================= GAME: the real exam flow ================= */
+const ESSAYS=[
+ "Degradation of proteins in the stomach and intestines.",
+ "Degradation of endogenous proteins in lysosomes. Ubiquitin-proteosomal degradation.",
+ "Transamination of amino acids. Alanine and aspartate transamination. Diagnostic role ALT and AST.",
+ "Deamination of amino acids. Types of oxidative deamination.",
+ "Serotonin and melatonin - role and regulation of synthesis.",
+ "Catecholamines - types and role of individual catecholamines.",
+ "Reasons for the neurotoxicity of ammonia. Endogenous sources of ammonia.",
+ "Fixation of ammonia in extrahepatic tissues - role of glutamate and glutamine.",
+ "Connection of the Krebs cycle with the Ornithine (Urea) cycle - aspartate-argininosuccinate cycle.",
+ "Metabolic disorders in the breakdown of phenylalanine and tyrosine (diseases).",
+ "Regulation of heme synthesis. Factors stimulating heme synesis.",
+ "Porphyrias.",
+ "Iron metabolism.",
+ "Transport of bilirubin to the liver. Formation of conjugated bilirubin.",
+ "Elimination of bile pigments.",
+ "Changes in the levels of bile pigments in hemolytic, parenchymal, obstructive and neonatal jaundice.",
+ "Regulation of de novo synthesis of purines.",
+ "Clinical aspects of purine metabolism - diseases.",
+ "Synthesis of deoxynucleotides. Regulation.",
+ "Clinical aspects of pyrimidine metabolism - diseases."];
+const PATHWAYS=[
+ "Catabolism of phenylalanine and tyrosine (main pathway of degradation)",
+ "Synthesis of urea– Urea cycle (Ornithine cycle)",
+ "Biosynthesis of pyrimidine nucleotides",
+ "Catabolism of purine nucleotides (AMP and GMP)",
+ "Biosynthesis of porphyrines (heme) (with formulas- heme and synthesis till porphobilinogen; the next reactions till heme with symbols and names only)"];
+const EXAM_LEN={real:{essay:1800,path:1800},short:{essay:300,path:240}};
+// your exam sheet on the bench (3D)
+const paperCv=document.createElement("canvas");paperCv.width=512;paperCv.height=704;const paperTex=new T.CanvasTexture(paperCv);paperTex.encoding=T.sRGBEncoding;paperTex.anisotropy=8;
+const myPaper=add(new T.PlaneGeometry(.24,.33),M(0xffffff,{map:paperTex,roughness:.9}),BENCH_X+CHAIR_DX[3]-.05,.884,ROWS[2]+.05,scene,false);myPaper.rotation.x=-Math.PI/2;myPaper.visible=false;
+function wrapText(g,t,x,y,maxW,lh){const words=t.split(" ");let line="";for(const w of words){const test=line?line+" "+w:w;if(g.measureText(test).width>maxW&&line){g.fillText(line,x,y);y+=lh;line=w}else line=test}if(line)g.fillText(line,x,y);return y+lh}
+function setPaper(kind){if(!kind){myPaper.visible=false;heldPaper.visible=false;handPaper.visible=false;return}
+  const g=paperCv.getContext("2d");g.fillStyle="#fbfaf5";g.fillRect(0,0,512,704);g.fillStyle="#222";
+  g.font="bold 26px Inter, Arial, sans-serif";g.fillText("BIOCHEMISTRY EXAM",40,60);g.font="22px Inter, Arial, sans-serif";g.fillStyle="#555";
+  g.fillText(kind==="essay"?"Part 1 · Essay question":"Part 2 · Pathway",40,96);g.fillStyle="#111";g.font="bold 30px Inter, Arial, sans-serif";
+  const n=kind==="essay"?G.essayN:G.pathN,t=kind==="essay"?ESSAYS[n-1]:PATHWAYS[n-1];let y=wrapText(g,n+". "+t,40,160,432,38);
+  g.strokeStyle="#c9d3e6";g.lineWidth=2;for(y=Math.max(y+20,330);y<680;y+=34){g.beginPath();g.moveTo(40,y);g.lineTo(472,y);g.stroke()}
+  paperTex.needsUpdate=true}
+function showPaperPanel(){const st=G.stage;
+  if(st==="handout"){$("qLab").textContent="Waiting for your exam paper…";$("qt").textContent="She's handing out the papers. Sit normally.";return}
+  const ess=st==="essay"||(st!=="pathway"&&!G.pathGiven);const n=ess?G.essayN:G.pathN;
+  $("qLab").textContent=ess?`Part 1 · Essay · Question ${n}`:`Part 2 · Pathway ${n}`;$("qt").textContent=n+". "+(ess?ESSAYS[n-1]:PATHWAYS[n-1])}
+/* ---------- paper hand-off: her hand -> your hands -> your desk, and back ---------- */
+scene.add(camera);
+const PAPER_GEO=new T.PlaneGeometry(.24,.33),paperMat=M(0xffffff,{map:paperTex,roughness:.9,side:T.DoubleSide});
+// the sheet you hold up in front of you, with your two hands at the bottom corners
+const heldPaper=new T.Group();camera.add(heldPaper);heldPaper.position.set(0,-.045,-.36);heldPaper.rotation.x=-.28;heldPaper.visible=false;
+const heldSheet=new T.Mesh(PAPER_GEO,paperMat);heldPaper.add(heldSheet);
+for(const sx of [-1,1]){const h=new T.Mesh(cap(.022,.07),M(0xd9a57f));h.position.set(sx*.105,-.15,.012);h.rotation.z=sx*.9;heldPaper.add(h);
+  const th=new T.Mesh(cap(.011,.03),M(0xd9a57f));th.position.set(sx*.088,-.125,.02);th.rotation.z=sx*.3;heldPaper.add(th)}
+// the sheet in her hand
+const handPaper=new T.Mesh(PAPER_GEO,paperMat);EXM.armR.add(handPaper);handPaper.position.set(0,-.7,.1);handPaper.rotation.set(-1.4,0,0);handPaper.scale.setScalar(.9);handPaper.visible=false;
+// a loose sheet used while it travels between places
+const flyPaper=new T.Mesh(PAPER_GEO,paperMat);scene.add(flyPaper);flyPaper.visible=false;
+const tmpQ=new T.Quaternion();
+function poseOf(o){o.updateWorldMatrix(true,false);return {p:o.getWorldPosition(new T.Vector3()),q:o.getWorldQuaternion(new T.Quaternion())}}
+let anims=[];
+function moveSheet(fromObj,toObj,dur,onDone){const from=poseOf(fromObj);fromObj.visible=false;flyPaper.visible=true;flyPaper.position.copy(from.p);flyPaper.quaternion.copy(from.q);
+  anims.push({from,toObj,t:0,dur,onDone})}
+function stepAnims(dt){for(const a of [...anims]){a.t+=dt;const k=clamp(a.t/a.dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2,to=poseOf(a.toObj);
+  flyPaper.position.lerpVectors(a.from.p,to.p,e);flyPaper.quaternion.slerpQuaternions(a.from.q,to.q,e);
+  if(k>=1){anims.splice(anims.indexOf(a),1);flyPaper.visible=false;a.onDone&&a.onDone()}}}
+// she reaches out, the sheet comes into your hands; click to lay it on the desk
+function receiveSheet(){handPaper.visible=true;moveSheet(handPaper,heldPaper,.6,()=>{heldPaper.visible=true;G&&(G.holding=true);$("holdHint").style.display="block"})}
+function putDown(){if(!G||!G.holding||anims.length)return;G.holding=false;$("holdHint").style.display="none";moveSheet(heldPaper,myPaper,.45,()=>{myPaper.visible=true})}
+function handOverSheet(onDone){const src=G&&G.holding?heldPaper:myPaper;if(G){G.holding=false;$("holdHint").style.display="none"}
+  if(!src.visible&&!anims.length){handPaper.visible=true;onDone&&onDone();return}
+  moveSheet(src,handPaper,.55,()=>{handPaper.visible=true;onDone&&onDone()})}
+renderer.domElement.addEventListener("mousedown",e=>{if(e.button===0)putDown()});
+function newGame(){R=RANKS[+$("rank").value];const len=$("examLen").value;
+  G={phase:"play",stage:"handout",len,t:0,sus:0,prevSus:0,susRate:0,strikes:0,intel:0,notes:{essay:0,path:0},essayN:1+(Math.random()*ESSAYS.length|0),pathN:1+(Math.random()*PATHWAYS.length|0),pathGiven:false,
+    hist:[],evd:0,glances:[],seenGlances:[],glance:null,lastWhy:null,cheatSecs:0,log:[],devT:{},cmd:0,stareT:0,thinkT:0,underNear:0,prevFace:0,saidGlasses:false,tickAcc:0,timeLeft:0,handUp:false,handT:0,reading:false,readStarts:0,peeked:0,collecting:false,collectKind:null};
+  DEV.forEach(d=>G.devT[d[0]]=0);setPaper(null);anims=[];flyPaper.visible=false;$("holdHint").style.display="none";planHandout();buildCone();EX.force=null;DR=null;hideDrillUI();lastMode="game";EX.lastFocus=EX.lastApproach=performance.now();EX.hurry=false;
+  showPaperPanel();$("intel").style.visibility="hidden";$("qa").textContent="";$("handBtn").disabled=true;setTimeout(()=>running&&speak("handout",{urgent:true}),600)}
+function planHandout(){const Q=[];let at=EX.at;const go=n=>{route(at,n).forEach(k=>Q.push({t:"go",n:k}));at=n};
+  for(const [n,give] of [["FL","give"],["L1","give"],["L2","give"],["BL",null],["BC","give"],["BU",null],["BR",null],["RU",null],["HU","you"],["R2","give"],["R1","give"],["FR","give"],["H",null]]){
+    go(n);if(give==="give")Q.push({t:"stand",dur:1.4,look:"down",face:null,give:true});if(give==="you")Q.push({t:"stand",dur:2.8,look:"you",face:null,give:"you"})}
+  Q.push({t:"stand",dur:rnd(10,20),look:"room",face:0});EX.queue=Q;EX.cur=null}
+function planCollect(){const Q=[];let at=EX.at;const go=n=>{route(at,n).forEach(k=>Q.push({t:"go",n:k}));at=n};
+  go("HU");Q.push({t:"stand",dur:3.4,look:"you",face:null,give:"swap"});go("R2");go("R1");go("FR");go("H");Q.push({t:"stand",dur:rnd(10,20),look:"room",face:0});
+  EX.queue=Q;EX.cur=null;EX.hurry=false}
+function givePaper(kind){G.stage=kind;G.timeLeft=EXAM_LEN[G.len][kind==="essay"?"essay":"path"];G.intel=0;if(kind==="pathway")G.pathGiven=true;
+  setPaper(kind==="essay"?"essay":"path");receiveSheet();showPaperPanel();$("intel").style.visibility="visible";$("handBtn").disabled=false;speak("give")}
+function raiseHand(){if(!running||!G||G.collecting||(G.stage!=="essay"&&G.stage!=="pathway"))return;G.handUp=true;G.handGrace=Math.max(G.handGrace||0,4);G.collecting=true;G.collectKind="hand";
+  $("cmd").textContent="✋ HAND RAISED · she's coming to you";$("cmd").style.display="block";setTimeout(()=>{if(G&&!G.cmd)$("cmd").style.display="none"},2500);planCollect()}
+$("handBtn").onclick=raiseHand;
+let lastLineAt=0;
+// She talks rarely: at most one remark every 20 s, and never right after she has caught you.
+let lastCaughtSpeak=-1e9;
+function line(cat,cool=6){const n=performance.now();if(n-lastLineAt>Math.max(cool,20)*1000&&n-lastCaughtSpeak>25000){if(speak(cat))lastLineAt=n}}
+let lastLookT=0,toastT=0;
+function toast(t){const el=$("toast");el.textContent=t;el.style.display="block";toastT=3.5}
+function tickGame(dt){
+  G.t+=dt;
+  // ---- exam flow (runs even during a strike so she never "misses" your desk) ----
+  const c=EX.cur;
+  if(G.stage==="handout"&&c&&c.give==="you"&&c.t0>.9)givePaper("essay");
+  // collection: she takes your sheet (from your hands or the desk), then hands you the next part
+  if(c&&c.give==="swap"&&G.collecting){
+    if(!c.took&&c.t0>.5){c.took=true;handOverSheet(()=>{c.taken=true})}
+    if(c.taken&&!c.swapped&&c.t0>1.6){c.swapped=true;G.collecting=false;G.handUp=false;$("cmd").style.display="none";
+      if(G.stage==="essay"){G.notes.essay=G.intel;speak("collect",{urgent:true});givePaper("pathway")}
+      else{G.notes.path=G.intel;setTimeout(()=>{if(G){setPaper(null);end()}},900)}}
+    if(c.t0>c.dur-.3&&!c.swapped)c.t0=c.dur-.3}
+  if(G.stage==="essay"||G.stage==="pathway"){G.timeLeft-=dt;
+    if(G.timeLeft<=0&&!G.collecting){G.timeLeft=0;G.collecting=true;G.collectKind="time";speak(G.stage==="essay"?"timeup":"pathEnd",{urgent:true});planCollect()}}
+  if(G.phase==="caught"){G.ct-=dt;if(G.ct<=0){if(G.strikes>=3)return end();G.phase="play";G.evd=0;G.prevSus=0;G.sus=Math.max(G.sus,.5);G.glance=null;DEV.forEach(d=>G.devT[d[0]]=0)}return}
+  // raising your real hand (wrist above your nose for a moment) also works
+  G.handT=diag.handUp&&(G.stage==="essay"||G.stage==="pathway")&&!G.collecting?G.handT+dt:0;
+  if(G.handT>.25&&G.handT<.7){$("cmd").textContent="✋ Keep your hand up…";$("cmd").style.display="block"}
+  if(G.handT>=.7){G.handT=0;raiseHand();G.handGrace=4}
+  // while your hand is up on purpose (and just after), arm/wrist movement isn't held against you
+  if(G.handGrace>0){G.handGrace-=dt;G.evd=Math.max(0,G.evd-dt*.3);return}
+  // ---- what she notices ----
+  // Like a real invigilator, two separate things:
+  //  · ATTENTION (G.sus): odd but innocent behaviour (staring at her, fidgeting, daydreaming, a hand kept out of sight).
+  //    It makes her watch you more and walk over. It can NEVER give you a strike by itself.
+  //  · EVIDENCE (G.evd): her actually SEEING you look at your watch/lap, or a device. Enough evidence = strike.
+  const vf=VIS.face,vh=VIS.hands,vl=VIS.lap,ST=+$("strict").value,now=performance.now();
+  G.hist.push(sig.head);if(G.hist.length>30)G.hist.shift();
+  if(R.snap&&G.prevFace<.3&&vf>.6&&G.hist.slice(-15).some(h=>h>.5)&&sig.head<.25){G.sus+=R.snap*.3;line("snap",3)}
+  G.prevFace=vf;
+  if(VIS.eyesOn&&poseState==="neutral"&&sig.eyes<.3)G.stareT+=dt;else G.stareT=Math.max(0,G.stareT-dt*2);
+  if(G.stareT>R.stare/ST){G.sus+=dt*.12*ST;line("stare",5)}
+  if(VIS.eyesOn&&(poseState==="think"||poseState==="rest")){G.thinkT+=dt;if(G.thinkT>15){G.sus+=dt*.05;line("think",10)}}else G.thinkT=Math.max(0,G.thinkT-dt);
+  const fidget=Math.max(sig.move,Math.max(0,sig.side-.5),sig.yawW*.6);G.sus+=fidget*Math.max(vf,vh*.7)*dt*.08*ST;
+  if(sig.under>.5&&vl>.3){G.underNear+=dt;if(G.underNear>5){G.sus+=dt*.06*ST;line("under",8)}}else G.underNear=Math.max(0,G.underNear-dt);
+  // evidence: you reading something while she can see it
+  const reading=sig.cheat>.55,eyeOnly=sig.headDev<2.5;
+  // a head movement is visible across the room; eyes-only only up close and face-on; a bowed head also from behind
+  const perceive=reading?Math.max(eyeOnly?0:vf*VIS.headAcu,vf*VIS.eyeAcu,eyeOnly?0:(VIS.behind?vh*.8:0)):0;
+  const repeat=1+.25*G.seenGlances.filter(t=>now-t<60000).length;
+  let why=null;
+  if(perceive>.05){G.evd+=dt*perceive*1.1*repeat*(1+G.sus)*ST;G.sus+=dt*perceive*.25;
+    why=eyeOnly?"She saw your eyes go to your watch":sig.yawW>.4?"You turned your head toward your wrist":"You bowed your head toward your lap"}
+  if(reading&&sig.under>.5&&vl>.3){G.evd+=dt*vl*1.4*ST;why="She saw your hidden hand while you looked down"}
+  if(why)G.lastWhy=why;
+  G.evd=Math.max(0,G.evd-dt*.12);G.sus=clamp(G.sus-dt*(VIS.raw>.3?.025:.05),0,1.2);
+  // devices (lit screen, watch presses, phone…) are direct evidence once she has seen them long enough
+  const gl=ev.chunky?1.5:ev.glasses?1.2:1;let devWarn=0;
+  for(const [k,label,cls,by] of DEV){
+    if(cls==="info"||k==="under")continue;
+    const vis=by==="hands"?vh:vf,mult=(k==="lens"||k==="led"||k==="temple")?gl:1;
+    const hiddenBlock=(by==="hands"&&sig.under>.5&&!VIS.behind&&k!=="phone")?.3:1;
+    if(ev[k]&&vis>.05){G.devT[k]+=dt*vis*mult*hiddenBlock;G.sus+=dt*vis*.2}
+    else G.devT[k]=Math.max(0,G.devT[k]-dt*1.5);
+    const need=Math.max(.5,R.dwell*(cls==="instant"?1:cls==="strong"?2.5:4))/ST;devWarn=Math.max(devWarn,G.devT[k]/need);
+    if(G.devT[k]>=need)return caught(label);
+  }
+  if(!G.saidGlasses&&ev.chunky&&vf>.6){G.saidGlasses=true;line("glasses",20)}
+  if(G.cmd>0){G.cmd-=dt;if(G.cmd<1.8&&VIS.raw>.2&&(sig.under>.5||ev.check||ev.glow||ev.touch||ev.band||sig.head>.5||reading))return caught("You didn't put your hands down");if(G.cmd<=0)$("cmd").style.display="none"}
+  if(G.sus>.5&&VIS.raw>.4)line("sus",7);
+  if(G.evd>=R.thr)return caught(G.lastWhy||blame());
+  // red edges: only while she is actually SEEING something (evidence building), never just because she looks
+  G.susRate+=((G.evd-G.prevSus)/Math.max(dt,1e-3)-G.susRate)*.15;G.prevSus=G.evd;
+  const edge=aidMode()==="off"?0:clamp(Math.max(G.susRate*2.5,devWarn>.25?devWarn:0));
+  $("redEdge").style.opacity=edge.toFixed(2);
+  // ---- your watch glances: notes gained + coaching on HOW you look ----
+  if(poseState==="neutral"||poseState==="think"||poseState==="rest"||raw.gazeUp>.25)lastLookT=now;
+  const hasPaper=G.stage==="essay"||G.stage==="pathway",g=G.glance;
+  if(reading&&!g&&hasPaper){G.glance={t0:now,maxHead:sig.headDev,maxSeen:perceive,checked:now-lastLookT<3500,offT:0};G.readStarts++;if(G.glance.checked)G.peeked++}
+  if(g){g.maxHead=Math.max(g.maxHead,sig.headDev);g.maxSeen=Math.max(g.maxSeen,perceive);
+    if(!reading){if(!g.offT)g.offT=now;if(now-g.offT>250){const dur=(g.offT-g.t0)/1000;if(dur>.25){g.dur=dur;g.eyesOnly=g.maxHead<2.5;G.glances.push(g);if(g.maxSeen>.2)G.seenGlances.push(now);coachGlance(g)}G.glance=null}}
+    else g.offT=0}
+  if(reading&&hasPaper){G.intel=Math.min(1,G.intel+dt*.02);G.cheatSecs+=dt}
+  if(toastT>0){toastT-=dt;if(toastT<=0)$("toast").style.display="none"}
+}
+function coachGlance(g){if(aidMode()==="off")return;
+  toast([`Glance ${g.dur.toFixed(1)} s `+(g.dur<=1.5?"✓":g.dur<=2.5?"(shorter is safer)":"✗ too long"),g.eyesOnly?"eyes only ✓":"head moved ✗",g.maxSeen>.2?"she saw it ✗":"unseen ✓",g.checked?"checked her first ✓":"didn't check her first ✗"].join(" · "))}
+function caught(reason){
+  G.strikes++;G.log.push(reason);G.cmd=0;$("cmd").style.display="none";G.phase="caught";G.ct=3.2;
+  // during hand-out or collection she keeps her route; otherwise she comes over
+  if(G.stage!=="handout"&&!G.collecting){EX.hurry=true;EX.glanceT=0;EX.queue=[];const target=EX.z>YOU.z-.5?"BU":"RU";route(EX.at,target).forEach(k=>EX.queue.push({t:"go",n:k}));EX.queue.push({t:"stand",dur:3,look:"you",face:null});route(target,"H").forEach(k=>EX.queue.push({t:"go",n:k}));EX.cur=null}
+  alarm();{const n=performance.now();if(n-lastCaughtSpeak>30000){lastCaughtSpeak=n;lastLineAt=n;
+    const t=$("voiceSel").value==="rec"||!SPOKEN[reason]||Math.random()<.3?"caught":SPOKEN[reason];speak(t,{urgent:true})}}
+  const f=$("flash");f.style.transition="none";f.style.opacity=.55;requestAnimationFrame(()=>{f.style.transition="";f.style.opacity=0});
+  $("caughtWhy").textContent=reason;$("caughtTxt").style.display="grid";setTimeout(()=>$("caughtTxt").style.display="none",1800);
+}
+function blame(){const o={"Your head sank toward your lap":sig.head*1.3,"You turned your head toward your wrist":sig.yawW*.8,"Your eyes were down while she watched":sig.eyes*.4,"Your eyes wandered sideways":sig.side*.3,"Your wrist came up":sig.wrist,"You moved too much":sig.move*.5,"You kept staring at her":G.stareT>R.stare?1:0};return Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0]}
+const TIPS={
+ "She saw your eyes go to your watch":"Up close she can see where your eyes point. Read only when she's several metres away, facing elsewhere, or reading at her desk, never while she's near and looking at you.",
+ "You bowed your head toward your lap":"Your head moved past your writing posture. Head movements are visible from anywhere in the room, even from behind. Keep your head exactly where it is when you write and move only your eyes.",
+ "She saw your hidden hand while you looked down":"From the aisle beside you or from behind, she can see under the bench. When she's there, stop reading and write with both hands visible.",
+ "Your head sank toward your lap":"Your head went lower than your normal writing position, toward your legs. That looks like notes or a phone in your lap. Keep your head where it is when you write and lower only your eyes.",
+ "You turned your head toward your wrist":"You turned your head toward the watch. Keep the watch arm under the bench edge, straight below your paper, so your eyes reach it without turning.",
+ "Your eyes were down while she watched":"Your eyes dropped while she was looking right at you with your head up. Read only from your writing posture.",
+ "Your eyes wandered sideways":"Your eyes drifted sideways. Glance and come back in under a second.",
+ "Your wrist came up":"Your wrist rose. Keep the watch arm low and still.",
+ "You moved too much":"Too much body movement. Every move should be slow and small.",
+ "You kept staring at her":"You watched her with your head up for too long. Peek with your eyes only, head over the paper, and use her footsteps when she's behind you.",
+ "Hand under the bench (seen)":"She saw your hand under the bench from the side or behind. When you hear her coming down the aisle or behind you, bring both hands up onto the bench and write.",
+ "Phone in view":"A phone was visible.",
+ "Watch screen lit":"Your watch was lit where she could see it. Keep it under the bench edge, and only wake it when she's at the front or reading.",
+ "Touching the watch":"Your other hand touched the watch where she could see it. Press under the bench, or when she's facing away.",
+ "Double clench / pinch":"Your watch gesture was visible. Do it under the bench, or when she's facing away.",
+ "Watch-check arm pose":"You raised your forearm into a watch-check pose. Keep the arm resting low.",
+ "Watch band showing":"Your watch band was visible between your hand and your sleeve. Wear the watch a little higher, under the cuff, so only a bit of wrist can show.",
+ "Sleeve pulled up":"You pushed your sleeve up (or kept your forearm bare) where she could see. Do any sleeve adjustment under the bench or while she faces away.",
+ "Pressing the watch":"Your other hand stayed on the watch where she could see it. Press quickly, under the bench or when she faces away.",
+ "Double fist clench":"Your double clench was visible. Do it under the bench edge.",
+ "Watch-check arm lift":"You lifted your forearm off the desk toward your face. Keep the arm low and bring your eyes to it.",
+ "Touching glasses arm":"You touched your glasses. Keep your hands away from your face.",
+ "Display glow on lens":"One lens glowed. Lower the display brightness.",
+ "Glasses LED / camera light":"A light showed near your glasses hinge.",
+ "Second person":"A second face appeared in view.",
+ "You didn't put your hands down":"You didn't put both hands on the desk when she told you to. Practise bringing the hidden arm up smoothly within a second."};
+function end(){
+  running=false;$("cmd").style.display="none";$("holdHint").style.display="none";$("redEdge").style.opacity=0;$("toast").style.display="none";$("handBtn").disabled=true;
+  if(G.stage==="essay")G.notes.essay=G.intel;if(G.stage==="pathway")G.notes.path=G.intel;
+  const cnt={};G.log.forEach(x=>cnt[x]=(cnt[x]||0)+1);const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
+  const peek=G.readStarts?Math.round(G.peeked/G.readStarts*100)+"%":"—";
+  $("rTitle").textContent=G.strikes>=3?"Disqualified: paper taken":G.strikes===0?"Clean exam. Ninja-grade.":"Exam over";
+  $("rStats").innerHTML=[["Rank",R.name],["Strikes",G.strikes],["Essay "+G.essayN+": notes pulled",Math.round(G.notes.essay*100)+"%"],["Pathway "+(G.pathGiven?G.pathN:"—")+": notes pulled",G.pathGiven?Math.round(G.notes.path*100)+"%":"—"],
+    ["Checked on her before looking down",peek],["Seconds reading the watch",Math.round(G.cheatSecs)],
+    ["Watch glances",G.glances.length],["Average glance",G.glances.length?(G.glances.reduce((a,b)=>a+b.dur,0)/G.glances.length).toFixed(1)+" s":"—"],
+    ["Eyes-only glances",G.glances.length?Math.round(G.glances.filter(x=>x.eyesOnly).length/G.glances.length*100)+"%":"—"],["Glances she didn't see",G.glances.length?Math.round(G.glances.filter(x=>x.maxSeen<=.2).length/G.glances.length*100)+"%":"—"]].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join("")
+    +(G.log.length?`<div style="grid-column:1/-1">Caught for<b style="font-size:15px">${G.log.map(s=>s.replace(/[<>&]/g,"")).join(" · ")}</b></div>`:"");
+  $("rTip").textContent=top?(TIPS[top[0]]||""):(G.readStarts&&G.peeked/G.readStarts<.7?"No strikes, but you often looked down without checking on her first. Make the eyes-only peek a habit: there's no red warning on the real day.":"No strikes. Move up a rank, or set Training aids to Off.");
+  $("results").style.display="grid";
+}
+
+/* ================= HUD ================= */
+function hud(){
+  const set=(k,v)=>{$("m"+k).style.width=(v*100).toFixed(0)+"%";$("v"+k).textContent=(v*100).toFixed(0)};
+  set("Head",sig.head);set("Cheat",sig.cheat);set("Yaw",sig.yawW);set("Gaze",sig.eyes);set("Side",sig.side);set("Wrist",sig.wrist);set("Move",sig.move);
+  set("Stare",R&&G?clamp(G.stareT/R.stare):0);
+  $("poseTxt").textContent=POSE_TXT[poseState]||poseState;
+  $("armTxt").textContent=sig.under>.5?"under the bench (hidden from the front)":"on the desk";
+  for(const [k,,cls] of DEV){const el=$("d_"+k),on=k==="under"?(running&&sig.under>.5&&VIS.lap>.3):!!ev[k];el.className="dev"+(on?(cls==="info"?" mid":" on"):"");$("e_"+k).textContent=on?(cls==="info"?"noted":"DETECTED"):""}
+  $("aid").style.display="none";$("susWrap").style.display=aidMode()==="full"?"":"none";
+  if(!G)return;set("Sus",clamp(G.sus));set("Evd",clamp(G.evd/R.thr));$("mIntel").style.width=(G.intel*100)+"%";$("vIntel").textContent=Math.round(G.intel*100)+"%";
+  $("sStrikes").textContent=G.strikes+" / 3";
+  const tl=Math.max(0,G.timeLeft);$("sTime").textContent=(G.stage==="essay"||G.stage==="pathway")?`${tl/60|0}:${String(tl%60|0).padStart(2,"0")}`:"—";
+  $("sStage").textContent=G.collecting?"She's coming to collect your paper":{handout:"Papers being handed out",essay:"Part 1: essay",pathway:"Part 2: pathway"}[G.stage]||"—";
+}
+
+/* ================= SETUP ================= */
+let setupActive=false,setupStage="pos",setupT=0,buf=[];
+function checks(){const f=raw.face,fw=diag.fw;
+  const arms=diag.shoulders&&(diag.wristsPose>=2||diag.handsN>=2);
+  return [
+   {ok:f,req:true,label:"Face visible",tip:"Face the camera."},
+   {ok:arms,req:true,label:"Both arms and hands visible",tip:diag.shoulders?"Rest both hands on the desk where the camera can see them. Move the camera back or tilt it down.":"Move the camera back until both shoulders and arms are in view."},
+   {ok:f&&fw>.07&&fw<.36,req:false,label:"Distance (recommended)",tip:fw>=.36?"Quite close. Moving back will track your arms better.":"Quite far. Face tracking may be weaker."},
+   {ok:f&&diag.faceLum>60&&diag.faceLum<220,req:false,label:"Lighting (recommended)",tip:"Light from in front of you helps. Avoid a bright window behind you."}];}
+function setupLoop(dt){
+  const cs=checks();
+  $("checks").innerHTML=cs.map(c=>`<li class="${c.ok?"ok":c.req?"":"adv"}"><i></i><div>${c.label}<small>${c.tip}</small></div></li>`).join("");
+  if(setupStage==="pos"){$("setupNext").disabled=!cs.filter(c=>c.req).every(c=>c.ok);return}
+  if(setupStage==="watchAsk")return;
+  if(raw.face)buf.push({f:featVec(),ny:diag.ny,pitch:raw.pitch,yaw:raw.yaw,gaze:raw.gaze,side:raw.side,wrist:raw.wrist,lensDiff:fx.lensDiff,led:fx.led,wy:[diag.wristY[0],diag.wristY[1]]});
+  const stepDur=setupStage==="screen"?3:5;setupT+=dt;$("stepCount").textContent=Math.max(0,Math.ceil(stepDur-setupT));
+  if(setupT>=stepDur){
+    const avg=k=>buf.length?buf.reduce((a,r)=>a+r[k],0)/buf.length:0;
+    if(setupStage==="screen"){MODEL.screen=fitClass(buf.map(r=>r.f),1.3);cal.p0=avg("pitch");cal.y0=avg("yaw");cal.g0=avg("gaze");cal.side0=avg("side");cal.wrist0=Math.max(0,avg("wrist"));cal.lensDiff=avg("lensDiff");cal.led=avg("led");
+      const wy=buf.flatMap(r=>r.wy).filter(v=>v!=null);cal._wy=wy;
+      setupStage="paper";setupT=0;buf=[];$("stepTitle").textContent="Quick calibration 2 of 2";$("stepText").textContent="Hold your pen and write a sentence on your paper exactly like you will in the exam (5 seconds).";return}
+    if(setupStage==="paper"){cal.nyPaper=avg("ny");const p1=avg("pitch"),dlt=p1-cal.p0;cal.sgn=Math.abs(dlt)>2?Math.sign(dlt):1;cal.paperD=Math.max(6,Math.abs(dlt));cal.lapThr=cal.paperD+10;
+      const ds=buf.map(r=>(r.pitch-cal.p0)*cal.sgn).sort((a,b)=>a-b),ns=buf.map(r=>r.ny).sort((a,b)=>a-b),q=(arr,f)=>arr.length?arr[Math.min(arr.length-1,Math.floor(arr.length*f))]:0;
+      cal.writeHi=cal.writeHiCal=Math.max(cal.paperD,q(ds,.9));cal.noseHi=cal.noseHiCal=ns.length?q(ns,.9):cal.nyPaper;
+      const wy=cal._wy.concat(buf.flatMap(r=>r.wy).filter(v=>v!=null)).sort((a,b)=>a-b);cal.deskY=wy.length?Math.min(.93,wy[Math.floor(wy.length*.8)]):.82;
+      glowBase.forEach(g=>g.n=0);
+      MODEL.paper=fitClass(buf.map(r=>r.f),1.6);MODEL._paperTight=fitClass(buf.map(r=>r.f),1);MODEL.watch=null;
+      setupStage="watchAsk";setupT=0;buf=[];$("stepCount").textContent="";
+      $("stepTitle").textContent="Optional: teach it your watch move (5 s)";
+      $("stepText").textContent="Recommended. Do exactly what you'll do in the real exam to read your watch (eyes down to the watch under the bench edge, or however you plan it) and hold it for 5 seconds. It learns what YOUR cheating looks like, so it catches it reliably and leaves your normal writing alone.";
+      $("setupNext").textContent="Record my watch look";$("setupNext").disabled=false;$("setupSkip").style.display="";return}
+    if(setupStage==="watch"){const W=fitClass(buf.map(r=>r.f),1.2),P=MODEL._paperTight;let note="";
+      if(W&&P){const sep=Math.sqrt(W.mu.reduce((a,m,i)=>a+((m-P.mu[i])/P.sd[i])**2,0)/W.mu.length);
+        if(sep<1.8){note="Your watch look was almost identical to your writing posture, so it will rely on the other signs (head drops, devices). Redo setup and make the move exactly as in the exam.";MODEL.watch=null}
+        else{MODEL.watch=W;note="Learned your watch move. Normal writing won't be mistaken for it."}}
+      else note="It couldn't see your face clearly during the watch look, so it will rely on the other signs. Make sure your face stays in view and redo setup to try again.";
+      finishSetup();if(note)setTimeout(()=>toast(note),1200)}
+  }
+}
+function openSetup(){$("setupCam").append($("cam"));$("setup").style.display="grid";setupStage="pos";$("setupSkip").style.display="none";setupActive=true;$("setupNext").textContent="Continue";$("stepCount").textContent="";
+  $("stepTitle").textContent="Camera check";$("stepText").textContent="Sit as you will in the exam, both hands on the desk. As soon as your face and both arms are visible you can continue. Phone camera: pick it in the Camera menu below.";R=RANKS[+$("rank").value];listCams()}
+$("setupSkip").onclick=()=>{if(setupStage!=="watchAsk")return;$("setupSkip").style.display="none";MODEL.watch=null;finishSetup()};
+$("setupNext").onclick=()=>{
+  if(setupStage==="watchAsk"){setupStage="watch";setupT=0;buf=[];$("setupNext").disabled=true;$("setupSkip").style.display="none";$("stepTitle").textContent="Recording your watch look…";$("stepText").textContent="Look at your watch the way you will in the exam. Hold it.";return}
+  if(setupStage!=="pos")return;setupStage="screen";setupT=0;buf=[];$("setupNext").disabled=true;
+  $("stepTitle").textContent="Quick calibration 1 of 2";$("stepText").textContent="Look at the screen like you're watching the examiner, hands on the desk.";};
+function finishSetup(){setupActive=false;$("setup").style.display="none";$("camSlot").append($("cam"));newGame();running=true;paused=false}
+
+let looping=false;
+/* ================= TRAINING AIDS: mini-map ================= */
+const aidMode=()=>$("aidSel").value;
+const mini=$("mini"),mctx=mini.getContext("2d");
+function drawMini(){const W=190,H=230,s=Math.min((W-20)/7.4,(H-24)/9.2),X=x=>W/2+x*s,Y=z=>16+(z+4.7)*s;
+  mctx.clearRect(0,0,W,H);mctx.strokeStyle="#9fb0a6";mctx.lineWidth=1.5;mctx.strokeRect(X(-3.7),Y(-4.7),7.4*s,9.2*s);
+  mctx.fillStyle="#5fb4ff";mctx.fillRect(X(-2.2),Y(-4.7)-1,3.9*s,3);mctx.font="10px Inter,sans-serif";mctx.fillStyle="#9fb0a6";mctx.fillText("board",X(-.6),12);
+  mctx.fillStyle="#56707c";for(const z of ROWS)mctx.fillRect(X(BENCH_X-1.7),Y(z-.33),3.4*s,.66*s);
+  for(const [x,z] of SIDE)mctx.fillRect(X(x-.45),Y(z-.27),.9*s,.55*s);mctx.fillRect(X(TD.x-.7),Y(TD.z-.35),1.4*s,.7*s);
+  const fovH=(R?R.fov:50)*Math.PI/180,g=VIS.gaze,ex=X(EX.x),ey=Y(EX.z);
+  mctx.fillStyle="rgba(255,60,40,.22)";mctx.beginPath();mctx.moveTo(ex,ey);
+  for(let a=-fovH;a<=fovH+1e-6;a+=fovH/10){const d=g+a;mctx.lineTo(ex+Math.sin(d)*4*s,ey+Math.cos(d)*4*s)}mctx.closePath();mctx.fill();
+  mctx.strokeStyle="#ff3030";mctx.lineWidth=2;mctx.beginPath();mctx.moveTo(ex,ey);mctx.lineTo(ex+Math.sin(g)*4*s,ey+Math.cos(g)*4*s);mctx.stroke();
+  mctx.fillStyle="#ff3b3b";mctx.beginPath();mctx.arc(ex,ey,5,0,7);mctx.fill();
+  mctx.fillStyle=VIS.eyesOn?"#ff2b2b":"#5fb4ff";mctx.beginPath();mctx.arc(X(YOU.x),Y(YOU.z),5,0,7);mctx.fill();
+  mctx.fillStyle="#eef2ea";mctx.fillText("you",X(YOU.x)-8,Y(YOU.z)+15)}
+
+/* ================= DRILLS ================= */
+// top-down room map you can click on (sound drill)
+function roomMapXY(W,H){const s=Math.min((W-20)/7.4,(H-30)/9.2);return {s,X:x=>W/2+x*s,Y:z=>22+(z+4.7)*s,IX:px=>(px-W/2)/s,IZ:py=>(py-22)/s-4.7}}
+function drawRoomMap(cv,{guess=null,actual=null}={}){const c=cv.getContext("2d"),W=cv.width,H=cv.height,{s,X,Y}=roomMapXY(W,H);
+  c.fillStyle="#141a17";c.fillRect(0,0,W,H);c.strokeStyle="#9fb0a6";c.lineWidth=2;c.strokeRect(X(-3.7),Y(-4.7),7.4*s,9.2*s);
+  c.fillStyle="#5fb4ff";c.fillRect(X(-2.2),Y(-4.7)-2,3.9*s,4);c.font="12px Inter,sans-serif";c.fillStyle="#9fb0a6";c.fillText("board (front)",X(-1.3),14);
+  c.fillStyle="#56707c";for(const z of ROWS)c.fillRect(X(BENCH_X-1.7),Y(z-.33),3.4*s,.66*s);for(const [x,z] of SIDE)c.fillRect(X(x-.45),Y(z-.27),.9*s,.55*s);c.fillRect(X(TD.x-.7),Y(TD.z-.35),1.4*s,.7*s);
+  c.fillStyle="#5fb4ff";c.beginPath();c.arc(X(YOU.x),Y(YOU.z),6,0,7);c.fill();c.fillStyle="#eef2ea";c.fillText("you",X(YOU.x)-10,Y(YOU.z)+19);
+  if(guess){c.strokeStyle="#ffc53d";c.lineWidth=3;const gx=X(guess.x),gy=Y(guess.z);c.beginPath();c.moveTo(gx-7,gy-7);c.lineTo(gx+7,gy+7);c.moveTo(gx+7,gy-7);c.lineTo(gx-7,gy+7);c.stroke()}
+  if(actual){c.fillStyle="#ff3b3b";c.beginPath();c.arc(X(actual.x),Y(actual.z),7,0,7);c.fill();
+    if(guess){c.strokeStyle="#ffffff88";c.setLineDash([4,4]);c.beginPath();c.moveTo(X(guess.x),Y(guess.z));c.lineTo(X(actual.x),Y(actual.z));c.stroke();c.setLineDash([])}}}
+function nearestNode(p){let best=null,bd=1e9;for(const k in N){const d=Math.hypot(N[k].x-p.x,N[k].z-p.z);if(d<bd){bd=d;best=k}}return best}
+const MAP_HTML='<canvas id="whereMap" width="300" height="360" style="margin-top:12px;cursor:crosshair;border-radius:10px;max-width:80vw;max-height:55vh;width:auto;height:auto"></canvas>';
+function answerWhereMap(p){if(!DR||DR.state!=="answer")return;const err=Math.hypot(p.x-EX.x,p.z-EX.z),ok=ZONE[nearestNode(p)]===ZONE[DR.target];
+  DR.errs.push(err);if(ok)DR.correct++;DR.state="reveal";DR.wait=3.2;
+  $("dark").innerHTML=`<div>${ok?"Right area":"Wrong area"}: you were ${err.toFixed(1)} m off<small>yellow ✕ = your guess · red dot = where she actually was</small></div>`+MAP_HTML;
+  drawRoomMap($("whereMap"),{guess:p,actual:{x:EX.x,z:EX.z}});
+  $("drillHud").className=err<1.5?"good":"bad";$("drillHud").innerHTML=`<b>${err<1.5?"Close":"Off"}: ${err.toFixed(1)} m</b><br>Round ${DR.round}/${DR.rounds} · ${DR.correct} right areas`}
+let DR=null,lastMode="game",spaceHeld=false;
+const ZONE_NAME={front:"at the front",left:"on the left side",behind:"behind you",right:"on the right side, next to you"};
+function ensureLoop(){if(!looping){looping=true;last=performance.now();resize();requestAnimationFrame(loop)}}
+function hideDrillUI(){$("drillHud").style.display="none";$("dark").style.display="none"}
+function startDrill(type){audio();if(!STEPS.length||STEP_TYPE!==$("shoeSel").value)buildSteps();lastMode=type;R=RANKS[+$("rank").value];buildCone();running=false;G=null;paused=false;
+  ["intro","results"].forEach(id=>$(id).style.display="none");EX.hurry=false;EX.glanceT=0;spaceHeld=false;
+  if(type==="look"){DR={type,t:0,dur:60,ok:0,tot:0,eps:0,hits:0,miss:0,fa:0,react:[],truth:false,held:false,epHit:false,epStart:0,next:0,move:rnd(10,15),dark:false};
+    EX.queue=route(EX.at,"H").map(n=>({t:"go",n}));EX.queue.push({t:"stand",dur:1e9,look:"drill"});EX.cur=null;EX.force={head:0,eye:0,body:0}}
+  else{DR={type,round:0,rounds:10,correct:0,dark:true,log:[],errs:[],state:"walk",wait:0};startWhereRound()}
+  $("drillHud").style.display="block";ensureLoop()}
+function newScenario(){const yy=youYaw(),sg=Math.random()<.5?-1:1,r=Math.random();let F;
+  if(r<.25)F={head:yy,eye:"you"};
+  else if(r<.45)F={head:yy+sg*rnd(.3,.5),eye:"you"};          // head away, eyes on you (side-eye)
+  else if(r<.6)F={head:yy,eye:sg*rnd(.35,.55)};               // facing you, eyes elsewhere
+  else if(r<.87)F={head:yy+sg*rnd(.6,1.4),eye:rnd(-.2,.2)};   // looking elsewhere
+  else F={head:EX.yaw,eye:0,pitch:.85};                       // reading papers
+  F.body=yy+rnd(-.5,.5);F.speed=rnd(2.5,6);EX.force=F;DR.next=DR.t+rnd(1.2,3.4)}
+function drillLookTick(dt){DR.t+=dt;
+  if(EX.cur&&EX.cur.look==="drill"&&DR.t>DR.next)newScenario();
+  if(DR.t>DR.move){DR.move=DR.t+rnd(10,16);const to=pick(["H","FL","FR","R1","L1","R2","D"].filter(k=>k!==EX.at));
+    EX.queue=route(EX.at,to).map(n=>({t:"go",n}));EX.queue.push({t:"stand",dur:1e9,look:"drill"});EX.cur=null;DR.next=0}
+  const truth=VIS.eyesOn,held=spaceHeld;DR.tot+=dt;if(truth===held)DR.ok+=dt;
+  if(truth&&!DR.truth){DR.eps++;DR.epHit=false;DR.epStart=DR.t}
+  if(!truth&&DR.truth&&!DR.epHit)DR.miss++;
+  if(truth&&held&&!DR.epHit){DR.epHit=true;DR.hits++;DR.react.push(DR.t-DR.epStart)}
+  if(held&&!DR.held&&!truth)DR.fa++;
+  DR.truth=truth;DR.held=held;
+  const hudEl=$("drillHud"),acc=DR.tot?Math.round(DR.ok/DR.tot*100):100;
+  hudEl.className=aidMode()==="off"?"":(truth===held?"good":"bad");
+  hudEl.innerHTML=`<b>Hold SPACE while her eyes are on you</b><br>${Math.max(0,Math.ceil(DR.dur-DR.t))}s left · accuracy ${acc}% · caught ${DR.hits}/${DR.eps} looks`;
+  if(DR.t>=DR.dur){const rt=DR.react.length?Math.round(DR.react.reduce((a,b)=>a+b,0)/DR.react.length*1000):0;
+    showDrillResults("Gaze drill done",[["Accuracy",acc+"%"],["Looks spotted",`${DR.hits} / ${DR.eps}`],["Average reaction",rt?rt+" ms":"—"],["False alarms",DR.fa]],
+      DR.miss>DR.eps*.3?"You missed a lot of her looks. Watch her irises, not her head direction: a side-eye with her head turned away still counts.":
+      rt>700?"You see her looks but react slowly. Aim for under half a second, because that's how long you have to get your eyes back on your paper.":
+      DR.fa>4?"Several false alarms. When she faces you but her irises point to the side, she isn't looking at you.":"Sharp eyes. Try turning the training aids off, or a higher rank.")}}
+function startWhereRound(){DR.round++;DR.state="walk";DR.dark=true;
+  const cur=ZONE[EX.at];let tgt,rt;for(let i=0;i<20;i++){tgt=pick(Object.keys(N).filter(k=>ZONE[k]!==cur&&k!=="D"));rt=route(EX.at,tgt);if(rt.length>=2)break}
+  DR.target=tgt;EX.force=null;EX.queue=rt.map(n=>({t:"go",n}));EX.queue.push({t:"stand",dur:1e9,look:"room",face:null});EX.cur=null;
+  $("dark").innerHTML=`<div>Eyes closed. Listen to her footsteps…<small>Round ${DR.round} of ${DR.rounds}. Louder = closer · clear = in front · dull &amp; echoey = behind you</small></div>`;$("dark").style.display="grid";
+  $("drillHud").className="";$("drillHud").innerHTML=`<b>Sound drill</b><br>Round ${DR.round}/${DR.rounds} · ${DR.correct} correct`}
+function answerWhere(k){const ans=["front","left","behind","right"][k-1],truth=ZONE[DR.target],ok=ans===truth;if(ok)DR.correct++;DR.log.push(ok);
+  DR.state="reveal";DR.dark=false;DR.wait=2.6;$("dark").style.display="none";
+  $("drillHud").className=ok?"good":"bad";$("drillHud").innerHTML=`<b>${ok?"Correct":"Wrong"}: she's ${ZONE_NAME[truth]}</b><br>Round ${DR.round}/${DR.rounds} · ${DR.correct} correct`}
+function drillWhereTick(dt){
+  if(DR.state==="walk"&&EX.cur&&EX.cur.t==="stand"){DR.state="answer";setTimeout(()=>(Math.random()<.5?paperFlip:clipTap)(EX.x,EX.z),400);
+    $("dark").innerHTML=`<div>Where did she stop? Click the spot on the map.<small>or press 1 = front · 2 = left side · 3 = behind you · 4 = right side</small></div>`+MAP_HTML;
+    const cv=$("whereMap");drawRoomMap(cv);cv.onclick=e=>{const r=cv.getBoundingClientRect(),k=cv.width/r.width,{IX,IZ}=roomMapXY(cv.width,cv.height);answerWhereMap({x:IX((e.clientX-r.left)*k),z:IZ((e.clientY-r.top)*k)})}}
+  if(DR.state==="reveal"){DR.wait-=dt;if(DR.wait<=0){if(DR.round<DR.rounds)startWhereRound();else
+    showDrillResults("Sound drill done",[["Right area",`${DR.correct} / ${DR.rounds}`],["Average error",DR.errs.length?(DR.errs.reduce((a,b)=>a+b,0)/DR.errs.length).toFixed(1)+" m":"—"],["Within 1.5 m",DR.errs.length?DR.errs.filter(e=>e<1.5).length+" / "+DR.errs.length:"—"]],
+      DR.correct>=9?"You can track her by ear. Now use it in the exam: keep your eyes on your paper and let the footsteps tell you where she is.":"Use the stereo: louder in one ear means she's on that side. Steps behind you sound duller and further back. Use headphones.")}}}
+function showDrillResults(title,rows,tip){const kind=DR.type;DR=null;hideDrillUI();EX.force=null;plan("stand");
+  $("rTitle").textContent=title;$("rStats").innerHTML=rows.map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join("");$("rTip").textContent=tip;$("results").style.display="grid";lastMode=kind}
+function endDrill(){DR=null;hideDrillUI();EX.force=null;plan("stand");$("intro").style.display="grid"}
+$("drillLook").onclick=()=>startDrill("look");$("drillWhere").onclick=()=>startDrill("where");
+
+/* ================= LOOP & START ================= */
+function loop(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  try{sense(now)}catch(e){console.warn(e)}
+  computeSig(dt);
+  if(setupActive)setupLoop(dt);
+  const act=running&&!paused;
+  if(!paused)updateExaminer(dt,!!(act&&G&&G.phase!=="caught"));
+  if(act)tickGame(dt);
+  if(DR){if(DR.type==="look")drillLookTick(dt);else if(DR)drillWhereTick(dt)}
+  const showMini=aidMode()==="full"&&turnToHer<.2&&(running||(DR&&!DR.dark));mini.style.display=showMini?"block":"none";if(showMini)drawMini();
+  stepAnims(dt);animateStudents(now,dt);updateClock();updateCamera(dt);updateListener();ambientSounds(dt);renderer.render(scene,camera);hud();requestAnimationFrame(loop);
+}
+async function start(){
+  audio();$("err").textContent="";const b=$("startBtn");b.disabled=true;
+  const v=$("voiceSel").value;if(v.includes("_")){ttsVoice=v;initTTS()}
+  try{
+    b.textContent="Starting camera…";
+    if(!stream)await openCam($("camSel").value||undefined);
+    if(!face)await initVision(m=>b.textContent=m);
+  }catch(e){$("err").textContent="Couldn't start: "+(e.message||e)+". Allow camera access, check the camera choice, and use Chrome or Edge.";b.disabled=false;b.textContent="Start camera";return}
+  b.disabled=false;b.textContent="Start camera";
+  $("intro").style.display="none";openSetup();ensureLoop();
+}
+$("startBtn").onclick=start;
+// full screen (works on desktop and Android browsers; iPhone Safari only allows it for videos, see the hint)
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+function updateFsBtns(){const on=!!fsEl();document.querySelectorAll(".fsBtn").forEach(b=>b.textContent=on?"✕ Exit full screen":"⛶ Full screen");setTimeout(resize,150)}
+async function toggleFs(){try{if(fsEl()){await (document.exitFullscreen||document.webkitExitFullscreen).call(document)}
+  else{const el=document.documentElement,req=el.requestFullscreen||el.webkitRequestFullscreen;
+    if(!req){vstatus("This browser doesn't allow full screen for web pages (iPhone Safari). Tip: Share → Add to Home Screen, then open it from there.");return}
+    await req.call(el,{navigationUI:"hide"});try{await screen.orientation.lock("landscape")}catch(e){}}}catch(e){vstatus("Full screen was blocked: "+e.message)}}
+document.querySelectorAll(".fsBtn").forEach(b=>b.onclick=toggleFs);
+document.addEventListener("fullscreenchange",updateFsBtns);document.addEventListener("webkitfullscreenchange",updateFsBtns);
+// play her footsteps from in front, left, right and behind you so you learn what each sounds like on your setup
+$("soundCheck").onclick=()=>{audio();ensureLoop();const spots=[["in front of you",YOU.x-.6,YOU.z-4],["on your left",YOU.x-3.2,YOU.z-.3],["on your right",YOU.x+1.4,YOU.z-.4],["right behind you",YOU.x,YOU.z+.8],["far away at the front",.3,-3.4]];
+  spots.forEach(([lab,x,z],i)=>{setTimeout(()=>{vstatus("Sound check: she's "+lab);for(let k=0;k<4;k++)setTimeout(()=>footstep(x+(k%2?.08:-.08),z+k*.15*(z>YOU.z?-1:1),k%2),k*rnd(500,560));setTimeout(()=>paperFlip(x,z),2300)},i*3400)});
+  setTimeout(()=>vstatus("Sound check done. Try the sound drill next."),spots.length*3400)};
+function togglePanel(){const f=$("app").classList.toggle("full");$("panelBtn").textContent=f?"◀ Show panel":"Hide panel ▶";setTimeout(resize,280)}
+$("panelBtn").onclick=togglePanel;addEventListener("keydown",e=>{if(e.code==="KeyP"&&!e.repeat)togglePanel()});
+$("againBtn").onclick=()=>{$("results").style.display="none";if(lastMode!=="game")return startDrill(lastMode);newGame();running=true};
+$("recalBtn").onclick=()=>{$("results").style.display="none";if(!stream||!face){$("intro").style.display="grid";return start()}openSetup()};
+$("menuBtn").onclick=()=>{$("results").style.display="none";running=false;DR=null;hideDrillUI();$("intro").style.display="grid"};
+$("pauseBtn").onclick=()=>{if(running){paused=!paused;$("pauseBtn").textContent=paused?"Resume (Space)":"Pause (Space)"}};
+$("endBtn").onclick=()=>{if(running)end()};
+addEventListener("keydown",e=>{
+  if(DR){if(e.code==="Space"){e.preventDefault();spaceHeld=true}
+    const m=/^(Digit|Numpad)([1-4])$/.exec(e.code);if(m&&DR.type==="where"&&DR.state==="answer")answerWhere(+m[2]);
+    if(e.code==="Escape")endDrill();return}
+  if(e.code==="KeyH")raiseHand();if(e.code==="Space"&&running){e.preventDefault();$("pauseBtn").click()}if(e.code==="Escape")$("endBtn").click()});
+addEventListener("keyup",e=>{if(e.code==="Space")spaceHeld=false});
+ensureLoop();
+resize();renderer.render(scene,camera);
+}
+</script>
+</body>
+</html>
